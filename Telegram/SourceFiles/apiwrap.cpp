@@ -1145,7 +1145,10 @@ void ApiWrap::requestWallPaper(
 }
 
 void ApiWrap::requestFullPeer(not_null<PeerData*> peer) {
-	if (_fullPeerRequests.contains(peer)) {
+	if (const auto user = peer->secretChatUser()) {
+		requestFullPeer(user);
+		return;
+	} else if (_fullPeerRequests.contains(peer)) {
 		return;
 	}
 
@@ -3693,6 +3696,10 @@ void ApiWrap::sendShortcutMessages(
 void ApiWrap::sendMessage(MessageToSend &&message) {
 	const auto history = message.action.history;
 	const auto peer = history->peer;
+	if (peer->isSecretChat()) {
+		LOG(("SecretChats Error: sendMessage reached a secret chat."));
+		return;
+	}
 	auto &textWithTags = message.textWithTags;
 
 	auto action = message.action;

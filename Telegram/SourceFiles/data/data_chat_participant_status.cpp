@@ -111,7 +111,9 @@ bool CanSendAnyOf(
 		not_null<const PeerData*> peer,
 		ChatRestrictions rights,
 		bool forbidInForums) {
-	if (const auto user = peer->asUser()) {
+	if (peer->isSecretChat()) {
+		return false;
+	} else if (const auto user = peer->asUser()) {
 		if (user->isInaccessible() || user->isRepliesChat()) {
 			return false;
 		} else if (user->meRequiresPremiumToWrite()

@@ -207,7 +207,9 @@ inline auto DefaultRestrictionValue(
 		not_null<PeerData*> peer,
 		ChatRestrictions rights,
 		bool forbidInForums) {
-	if (const auto user = peer->asUser()) {
+	if (peer->isSecretChat()) {
+		return rpl::single(false);
+	} else if (const auto user = peer->asUser()) {
 		if (user->isRepliesChat()) {
 			return rpl::single(false);
 		}
@@ -301,7 +303,9 @@ inline auto DefaultRestrictionValue(
 // This is duplicated in PeerData::canPinMessages().
 rpl::producer<bool> CanPinMessagesValue(not_null<PeerData*> peer) {
 	using namespace rpl::mappers;
-	if (const auto user = peer->asUser()) {
+	if (peer->isSecretChat()) {
+		return rpl::single(false);
+	} else if (const auto user = peer->asUser()) {
 		return PeerFlagsValue(
 			user,
 			UserDataFlag::CanPinMessages
