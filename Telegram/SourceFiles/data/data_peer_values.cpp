@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "data/data_changes.h"
 #include "data/data_forum_topic.h"
+#include "data/data_secret_chat.h"
 #include "data/data_session.h"
 #include "data/data_message_reactions.h"
 #include "main/main_session.h"
@@ -207,8 +208,15 @@ inline auto DefaultRestrictionValue(
 		not_null<PeerData*> peer,
 		ChatRestrictions rights,
 		bool forbidInForums) {
-	if (peer->isSecretChat()) {
-		return rpl::single(false);
+	if (const auto secretChat = peer->asSecretChat()) {
+		using namespace rpl::mappers;
+		if (!(rights & ChatRestriction::SendOther)) {
+			return rpl::single(false);
+		}
+		return PeerFlagsValue(
+			secretChat,
+			SecretChatDataFlag::Ready
+		) | rpl::map(_1 != SecretChatDataFlag(0));
 	} else if (const auto user = peer->asUser()) {
 		if (user->isRepliesChat()) {
 			return rpl::single(false);

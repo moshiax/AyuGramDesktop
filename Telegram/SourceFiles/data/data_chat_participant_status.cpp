@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_channel.h"
 #include "data/data_forum_topic.h"
 #include "data/data_peer_values.h"
+#include "data/data_secret_chat.h"
 #include "data/data_user.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
@@ -111,8 +112,9 @@ bool CanSendAnyOf(
 		not_null<const PeerData*> peer,
 		ChatRestrictions rights,
 		bool forbidInForums) {
-	if (peer->isSecretChat()) {
-		return false;
+	if (const auto secretChat = peer->asSecretChat()) {
+		return (secretChat->state() == SecretChatState::Ready)
+			&& (rights & ChatRestriction::SendOther);
 	} else if (const auto user = peer->asUser()) {
 		if (user->isInaccessible() || user->isRepliesChat()) {
 			return false;

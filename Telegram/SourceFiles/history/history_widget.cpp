@@ -6121,19 +6121,21 @@ int HistoryWidget::countAutomaticScrollTop() {
 
 QString HistoryWidget::computeSendRestriction() const {
 	if (const auto secretChat = _peer ? _peer->asSecretChat() : nullptr) {
-		if (!secretChat->valid()) {
+		if (secretChat->valid()) {
+			switch (secretChat->state()) {
+			case SecretChatState::Pending:
+				return u"restriction:"_q + tr::lng_secret_chat_waiting(
+					tr::now,
+					lt_user,
+					secretChat->user()->shortName());
+			case SecretChatState::Closed:
+				return u"restriction:"_q + tr::lng_secret_chat_closed(tr::now);
+			case SecretChatState::Ready:
+				return QString();
+			}
+		} else {
 			return u"restriction:Secret chat is not ready."_q;
 		}
-		switch (secretChat->state()) {
-		case SecretChatState::Pending:
-			return u"restriction:"_q + tr::lng_secret_chat_waiting(
-				tr::now,
-				lt_user,
-				secretChat->user()->shortName());
-		case SecretChatState::Closed:
-			return u"restriction:"_q + tr::lng_secret_chat_closed(tr::now);
-		case SecretChatState::Ready:
-			return u"restriction:Sending messages in secret chats is not implemented yet."_q;
 		}
 	}
 	if (const auto user = _peer ? _peer->asUser() : nullptr) {
