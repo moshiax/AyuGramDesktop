@@ -172,6 +172,9 @@ public:
 	void writeSecretChatsQts(int32 qts);
 	void writeSecretChatState(SecretChatId id, const QByteArray &serialized);
 	[[nodiscard]] QByteArray readSecretChatState(SecretChatId id) const;
+	void writeSecretChatHistory(
+		SecretChatId id, const QByteArray &serialized);
+	[[nodiscard]] QByteArray readSecretChatHistory(SecretChatId id) const;
 	void removeSecretChat(SecretChatId id);
 
 	[[nodiscard]] bool encrypt(
