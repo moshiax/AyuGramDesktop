@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtp_instance.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_auth_key.h"
+#include "secret_chats/secret_chats_instance.h"
 
 mtpFileLoader::mtpFileLoader(
 	not_null<Main::Session*> session,
@@ -154,12 +155,62 @@ bool mtpFileLoader::feedPart(int64 offset, const QByteArray &bytes) {
 		&& (_lastComplete || (_fullSize && _nextRequestOffset >= _loadSize));
 	if (finished) {
 		removeFromQueue();
+		if (!decryptSecretFile()) {
+			return false;
+		}
 		if (!finalizeResult()) {
 			return false;
 		}
 	} else {
 		notifyAboutProgress();
 	}
+	return true;
+}
+
+bool mtpFileLoader::decryptSecretFile() {
+	const auto storage = std::get_if<StorageFileLocation>(
+		&location().data);
+	if (!storage
+		|| storage->type() != StorageFileLocation::Type::Encrypted) {
+		return true;
+	}
+	const auto fail = [&](const QString &reason) {
+		LOG(("SecretChats Error: file %1 decrypt failed: %2."
+			).arg(
+				objId()
+			).arg(reason));
+		cancel(FailureReason::OtherFailure);
+		return false;
+	};
+	const auto secret = _session->secretChats().fileSecret(objId());
+	if (!secret) {
+		return fail(u"no key"_q);
+	}
+	const auto encrypted = _fileIsOpen
+		? readLoadedPartBack(0, _file.size())
+		: base::take(_data);
+	if (encrypted.isEmpty()) {
+		return fail(u"no data"_q);
+	}
+	auto decrypted = SecretChats::DecryptFile(
+		*secret,
+		bytes::make_span(encrypted));
+	if (!decrypted) {
+		return fail(u"bad size %1 for %2"_q
+			.arg(encrypted.size())
+			.arg(secret->size));
+	}
+	if (_fileIsOpen) {
+		if (!_file.resize(decrypted->size())
+			|| !_file.seek(0)
+			|| _file.write(*decrypted) != decrypted->size()) {
+			cancel(FailureReason::FileWriteFailure);
+			return false;
+		}
+	} else {
+		_data = std::move(*decrypted);
+	}
+	_fullSize = _loadSize = secret->size;
 	return true;
 }
 
