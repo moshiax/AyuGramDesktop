@@ -838,13 +838,13 @@ QString ChooseRecipientBoxController::savedMessagesChatStatus() const {
 auto ChooseRecipientBoxController::createRow(
 		not_null<History*> history) -> std::unique_ptr<Row> {
 	const auto peer = history->peer;
-	const auto skip = _filter
+	const auto skip = peer->isSecretChat() || (_filter
 		? !_filter(history)
 		: ((peer->isBroadcast() && !Data::CanSendAnything(peer))
 			|| peer->isRepliesChat()
 			|| (peer->isUser() && (_premiumRequiredError
 				? !peer->asUser()->canSendIgnoreRequirePremium()
-				: !Data::CanSendAnything(peer))));
+				: !Data::CanSendAnything(peer)))));
 	if (skip) {
 		return nullptr;
 	}

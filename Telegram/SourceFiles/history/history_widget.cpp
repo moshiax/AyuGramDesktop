@@ -4249,7 +4249,7 @@ void HistoryWidget::sendWhenOnline() {
 }
 
 SendMenu::Type HistoryWidget::sendMenuType() const {
-	return !_peer
+	return !_peer || _peer->isSecretChat()
 		? SendMenu::Type::Disabled
 		: _peer->isSelf()
 		? SendMenu::Type::Reminder

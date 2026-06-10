@@ -3261,6 +3261,12 @@ void ApiWrap::forwardMessages(
 		FnMut<void()> &&successCallback) {
 	Expects(!draft.items.empty());
 
+	if (action.history->peer->isSecretChat()) {
+		LOG(("API Error: forwarding into a secret chat is not "
+			"supported."));
+		return;
+	}
+
 	auto &histories = _session->data().histories();
 
 	struct SharedCallback {
