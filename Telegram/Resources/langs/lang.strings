@@ -5345,6 +5345,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_WALMode" = "Enable WAL mode";
 "ayu_PushNotificationCount" = "FCM notifications received";
 "ayu_ClearAyuDatabase" = "Clear Messages Database";
+
+"lng_secret_chat_start" = "Start Secret Chat";
+"lng_secret_chat_start_sure" = "Are you sure you want to start a secret chat with {user}?";
+"lng_secret_chat_start_button" = "Start";
+"lng_secret_chat_waiting" = "Waiting for {user} to get online...";
+"lng_secret_chat_joined" = "{user} joined your secret chat";
+"lng_secret_chat_created" = "You joined the secret chat";
+"lng_secret_chat_closed" = "Secret chat cancelled";
 "ayu_ClearAyuAttachmentsNotification" = "AyuGram attachments folder cleared";
 "ayu_ClearTelegramDatabase" = "Clear Telegram Database";
 "ayu_ClearAyuDatabaseNotification" = "AyuGram database cleared";
@@ -5459,3 +5467,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_AboutText1" = "ToS breaking Telegram client based on {api_link}.";
 "ayu_UpdateAyuGram" = "Update AyuGram";
 "ayu_UtilityRestartRequired" = "App will close in 5 seconds.";
+
+"lng_secret_chat_start" = "Start Secret Chat";
+"lng_secret_chat_start_sure" = "Are you sure you want to start a secret chat with {user}?";
+"lng_secret_chat_start_button" = "Start";
+"lng_secret_chat_waiting" = "Waiting for {user} to get online...";
+"lng_secret_chat_joined" = "{user} joined your secret chat";
+"lng_secret_chat_created" = "You joined the secret chat";
+"lng_secret_chat_closed" = "Secret chat cancelled";

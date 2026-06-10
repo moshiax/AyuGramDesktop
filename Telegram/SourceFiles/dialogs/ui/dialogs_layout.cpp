@@ -562,7 +562,18 @@ void PaintRow(
 				context.width,
 				color,
 				context.now)) {
-			// Empty history
+			if (const auto secretChat = history
+				? history->peer->asSecretChat()
+				: nullptr) {
+				auto &view = history->lastItemDialogsView();
+				view.prepare(secretChat, customEmojiRepaint);
+				const auto rect = QRect(
+					nameleft,
+					texttop,
+					availableWidth,
+					st::dialogsTextFont->height);
+				view.paint(p, rect, context);
+			}
 		}
 	} else if (!item->isEmpty()) {
 		if ((thread || sublist) && !promoted) {
@@ -682,6 +693,8 @@ void PaintRow(
 		}
 		p.setPen(context.active
 			? st::dialogsNameFgActive
+			: from->isSecretChat()
+			? st::boxTextFgGood
 			: context.selected
 			? st::dialogsNameFgOver
 			: st::dialogsNameFg);
@@ -731,6 +744,11 @@ const style::icon *ChatTypeIcon(
 				context.active,
 				context.selected);
 		}
+	} else if (peer->isSecretChat()) {
+		return &ThreeStateIcon(
+			st::dialogsSecretChatIcon,
+			context.active,
+			context.selected);
 	} else if (peer->isBroadcast()) {
 		return &ThreeStateIcon(
 			st::dialogsChannelIcon,

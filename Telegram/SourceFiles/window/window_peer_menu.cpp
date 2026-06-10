@@ -54,6 +54,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_polls.h"
 #include "api/api_updates.h"
 #include "mtproto/mtproto_config.h"
+#include "secret_chats/secret_chats_instance.h"
 #include "history/history.h"
 #include "history/history_item_helpers.h" // GetErrorTextForSending.
 #include "history/view/history_view_context_menu.h"
@@ -80,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_forum_topic.h"
 #include "data/data_user.h"
 #include "data/data_saved_sublist.h"
+#include "data/data_secret_chat.h"
 #include "data/data_histories.h"
 #include "data/data_chat_filters.h"
 #include "dialogs/dialogs_key.h"
@@ -288,6 +290,7 @@ private:
 	void addNewContact();
 	void addShareContact();
 	void addEditContact();
+	void addStartSecretChat();
 	void addBotToGroup();
 	void addNewMembers();
 	void addDeleteContact();
@@ -892,6 +895,42 @@ void Filler::addNewContact() {
 		&st::menuIconInvite);
 }
 
+void Filler::addStartSecretChat() {
+	const auto user = _peer->asUser();
+	if (!user
+		|| user->isSelf()
+		|| user->isInaccessible()
+		|| user->isBot()
+		|| user->isServiceUser()) {
+		return;
+	}
+	const auto controller = _controller;
+	const auto start = [=] {
+		const auto sure = [=](Fn<void()> &&close) {
+			close();
+			const auto opened = [=](not_null<SecretChatData*> chat) {
+				controller->showPeerHistory(chat->id);
+			};
+			const auto failed = [=](const QString &error) {
+				controller->showToast(error);
+			};
+			user->session().secretChats().startChat(
+				user,
+				crl::guard(controller, opened),
+				crl::guard(controller, failed));
+		};
+		controller->show(Ui::MakeConfirmBox({
+			.text = tr::lng_secret_chat_start_sure(
+				tr::now,
+				lt_user,
+				user->shortName()),
+			.confirmed = sure,
+			.confirmText = tr::lng_secret_chat_start_button(tr::now),
+		}));
+	};
+	_addAction(tr::lng_secret_chat_start(tr::now), start, &st::menuIconLock);
+}
+
 void Filler::addShareContact() {
 	const auto user = _peer->asUser();
 	if (!user || !user->canShareThisContact()) {
@@ -1339,6 +1378,7 @@ void Filler::fillProfileActions() {
 	addNewContact();
 	addShareContact();
 	addEditContact();
+	addStartSecretChat();
 	addGiftPremium();
 	addBotToGroup();
 	addNewMembers();

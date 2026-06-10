@@ -68,6 +68,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_chat.h"
 #include "data/data_forum.h"
 #include "data/data_forum_topic.h"
+#include "data/data_poll.h"
+#include "data/data_premium_limits.h" // Data::PremiumLimits.
+#include "data/data_secret_chat.h"
+#include "data/data_todo_list.h"
 #include "data/data_user.h"
 #include "data/data_chat_filters.h"
 #include "data/data_file_origin.h"
@@ -6116,6 +6120,22 @@ int HistoryWidget::countAutomaticScrollTop() {
 }
 
 QString HistoryWidget::computeSendRestriction() const {
+	if (const auto secretChat = _peer ? _peer->asSecretChat() : nullptr) {
+		if (!secretChat->valid()) {
+			return u"restriction:Secret chat is not ready."_q;
+		}
+		switch (secretChat->state()) {
+		case SecretChatState::Pending:
+			return u"restriction:"_q + tr::lng_secret_chat_waiting(
+				tr::now,
+				lt_user,
+				secretChat->user()->shortName());
+		case SecretChatState::Closed:
+			return u"restriction:"_q + tr::lng_secret_chat_closed(tr::now);
+		case SecretChatState::Ready:
+			return u"restriction:Sending messages in secret chats is not implemented yet."_q;
+		}
+	}
 	if (const auto user = _peer ? _peer->asUser() : nullptr) {
 		if (user->meRequiresPremiumToWrite()
 			&& !user->session().premium()) {
