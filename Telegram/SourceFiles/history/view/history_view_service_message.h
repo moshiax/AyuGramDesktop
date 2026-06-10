@@ -142,6 +142,7 @@ public:
 private:
 	void fillAboutGroup();
 	void fillAboutTopic();
+	void fillAboutSecretChat();
 
 	not_null<History*> _history;
 	Data::ForumTopic *_topic = nullptr;
