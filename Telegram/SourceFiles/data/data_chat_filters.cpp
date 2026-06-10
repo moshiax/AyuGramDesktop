@@ -270,7 +270,11 @@ const base::flat_set<not_null<History*>> &ChatFilter::never() const {
 bool ChatFilter::contains(not_null<History*> history) const {
 	const auto flag = [&] {
 		const auto peer = history->peer;
-		if (const auto user = peer->asUser()) {
+		if (const auto user = peer->secretChatUser()) {
+			return user->isContact()
+				? Flag::Contacts
+				: Flag::NonContacts;
+		} else if (const auto user = peer->asUser()) {
 			return user->isBot()
 				? Flag::Bots
 				: user->isContact()

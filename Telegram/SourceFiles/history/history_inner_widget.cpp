@@ -507,7 +507,10 @@ Main::Session &HistoryInner::session() const {
 void HistoryInner::setupSharingDisallowed() {
 	Expects(_peer != nullptr);
 
-	if (_peer->isUser()) {
+	if (_peer->isSecretChat()) {
+		_sharingDisallowed = rpl::single(true);
+		return;
+	} else if (_peer->isUser()) {
 		_sharingDisallowed = false;
 		return;
 	}
