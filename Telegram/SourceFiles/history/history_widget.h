@@ -424,6 +424,7 @@ private:
 	void unblockUser();
 	void sendBotStartCommand();
 	void joinChannel();
+	void deleteSecretChat();
 
 	void supportInitAutocomplete();
 	void supportInsertText(const QString &text);
@@ -630,6 +631,7 @@ private:
 	[[nodiscard]] bool isJoinChannel() const;
 	[[nodiscard]] bool isMuteUnmute() const;
 	[[nodiscard]] bool isReportMessages() const;
+	[[nodiscard]] bool isDiscardedSecretChat() const;
 	bool updateCmdStartShown();
 	void updateSendButtonType();
 	[[nodiscard]] bool showRecordButton() const;
@@ -754,6 +756,7 @@ private:
 	object_ptr<Ui::FlatButton> _botStart;
 	object_ptr<Ui::FlatButton> _joinChannel;
 	object_ptr<Ui::FlatButton> _muteUnmute;
+	object_ptr<Ui::FlatButton> _discardSecretChat;
 	object_ptr<Ui::FlatButton> _reportMessages;
 	struct {
 		object_ptr<Ui::RoundButton> button = { nullptr };

@@ -124,6 +124,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "chat_helpers/message_field.h"
 #include "menu/menu_send.h"
 #include "mtproto/mtproto_config.h"
+#include "secret_chats/secret_chats_instance.h"
 #include "lang/lang_keys.h"
 #include "mainwidget.h"
 #include "mainwindow.h"
@@ -264,6 +265,10 @@ HistoryWidget::HistoryWidget(
 	this,
 	tr::lng_channel_mute(tr::now).toUpper(),
 	st::historyComposeButton)
+, _discardSecretChat(
+	this,
+	tr::lng_secret_chat_delete_button(tr::now).toUpper(),
+	st::historyUnblock)
 , _reportMessages(this, QString(), st::historyComposeButton)
 , _attachToggle(this, st::historyAttach)
 , _tabbedSelectorToggle(this, st::historyAttachEmoji)
@@ -342,6 +347,7 @@ HistoryWidget::HistoryWidget(
 	_botStart->addClickHandler([=] { sendBotStartCommand(); });
 	_joinChannel->addClickHandler([=] { joinChannel(); });
 	_muteUnmute->addClickHandler([=] { toggleMuteUnmute(); });
+	_discardSecretChat->addClickHandler([=] { deleteSecretChat(); });
 	_reportMessages->addClickHandler([=] { reportSelectedMessages(); });
 	_field->submits(
 	) | rpl::start_with_next([=](Qt::KeyboardModifiers modifiers) {
@@ -561,6 +567,7 @@ HistoryWidget::HistoryWidget(
 	_botStart->hide();
 	_joinChannel->hide();
 	_muteUnmute->hide();
+	_discardSecretChat->hide();
 	_reportMessages->hide();
 
 	initVoiceRecordBar();
@@ -2931,6 +2938,7 @@ void HistoryWidget::updateControlsVisibility() {
 				|| isBlocked()
 				|| isJoinChannel()
 				|| isMuteUnmute()
+				|| isDiscardedSecretChat()
 				|| isBotStart()
 				|| isReportMessages()))) {
 		const auto toggle = [&](Ui::FlatButton *shown) {
@@ -2947,6 +2955,7 @@ void HistoryWidget::updateControlsVisibility() {
 			toggleOne(_muteUnmute);
 			toggleOne(_botStart);
 			toggleOne(_unblock);
+			toggleOne(_discardSecretChat);
 		};
 		if (isChoosingTheme()) {
 			_chooseTheme->show();
@@ -2956,6 +2965,8 @@ void HistoryWidget::updateControlsVisibility() {
 			toggle(_reportMessages);
 		} else if (isBlocked()) {
 			toggle(_unblock);
+		} else if (isDiscardedSecretChat()) {
+			toggle(_discardSecretChat);
 		} else if (isJoinChannel()) {
 			toggle(_joinChannel);
 		} else if (isMuteUnmute()) {
@@ -3013,6 +3024,7 @@ void HistoryWidget::updateControlsVisibility() {
 		_botStart->hide();
 		_joinChannel->hide();
 		_muteUnmute->hide();
+		_discardSecretChat->hide();
 		_reportMessages->hide();
 		_send->show();
 		updateSendButtonType();
@@ -3124,6 +3136,7 @@ void HistoryWidget::updateControlsVisibility() {
 		_botStart->hide();
 		_joinChannel->hide();
 		_muteUnmute->hide();
+		_discardSecretChat->hide();
 		_reportMessages->hide();
 		_attachToggle->hide();
 		if (_silent) {
@@ -4273,6 +4286,25 @@ void HistoryWidget::unblockUser() {
 	}
 }
 
+void HistoryWidget::deleteSecretChat() {
+	const auto secretChat = _peer ? _peer->asSecretChat() : nullptr;
+	if (!secretChat || secretChat->state() != SecretChatState::Closed) {
+		updateControlsVisibility();
+		return;
+	}
+	const auto session = &this->session();
+	controller()->show(Ui::MakeConfirmBox({
+		.text = tr::lng_secret_chat_delete_sure(tr::now),
+		.confirmed = [=](Fn<void()> &&close) {
+			close();
+			Core::App().closeChatFromWindows(secretChat);
+			session->secretChats().deleteChat(secretChat);
+		},
+		.confirmText = tr::lng_secret_chat_delete_button(tr::now),
+		.confirmStyle = &st::attentionBoxButton,
+	}));
+}
+
 void HistoryWidget::sendBotStartCommand() {
 	if (!_peer
 		|| !_peer->isUser()
@@ -4877,6 +4909,11 @@ bool HistoryWidget::isBlocked() const {
 	return _peer && _peer->isUser() && _peer->asUser()->isBlocked();
 }
 
+bool HistoryWidget::isDiscardedSecretChat() const {
+	const auto secretChat = _peer ? _peer->asSecretChat() : nullptr;
+	return secretChat && (secretChat->state() == SecretChatState::Closed);
+}
+
 bool HistoryWidget::isJoinChannel() const {
 	return _peer && _peer->isChannel() && !_peer->asChannel()->amIn();
 }
@@ -5394,6 +5431,7 @@ void HistoryWidget::moveFieldControls() {
 	_unblock->setGeometry(fullWidthButtonRect);
 	_joinChannel->setGeometry(fullWidthButtonRect);
 	_muteUnmute->setGeometry(fullWidthButtonRect);
+	_discardSecretChat->setGeometry(fullWidthButtonRect);
 	_reportMessages->setGeometry(fullWidthButtonRect);
 	if (_sendRestriction) {
 		_sendRestriction->setGeometry(fullWidthButtonRect);
@@ -6219,6 +6257,7 @@ void HistoryWidget::updateHistoryGeometry(
 			|| isBotStart()
 			|| isJoinChannel()
 			|| isMuteUnmute()
+			|| isDiscardedSecretChat()
 			|| isReportMessages())) {
 		newScrollHeight -= _unblock->height();
 	} else {
