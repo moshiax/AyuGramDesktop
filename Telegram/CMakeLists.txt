@@ -625,6 +625,8 @@ PRIVATE
     data/data_message_reactions.h
     data/data_msg_id.h
     data/data_peer.cpp
+    data/data_secret_chat.cpp
+    data/data_secret_chat.h
     data/data_peer.h
     data/data_peer_bot_command.cpp
     data/data_peer_bot_command.h
@@ -654,6 +656,8 @@ PRIVATE
     data/data_saved_sublist.h
     data/data_search_controller.cpp
     data/data_search_controller.h
+    data/data_secret_chat.cpp
+    data/data_secret_chat.h
     data/data_send_action.cpp
     data/data_send_action.h
     data/data_session.cpp

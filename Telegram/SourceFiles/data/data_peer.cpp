@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_forum.h"
 #include "data/data_forum_topic.h"
 #include "data/data_saved_messages.h"
+#include "data/data_secret_chat.h"
 #include "data/data_session.h"
 #include "data/data_file_origin.h"
 #include "data/data_histories.h"
@@ -308,6 +309,9 @@ void PeerData::setUserpicPhoto(const MTPPhoto &data) {
 }
 
 QImage *PeerData::userpicCloudImage(Ui::PeerUserpicView &view) const {
+	if (const auto user = secretChatUser()) {
+		return user->userpicCloudImage(view);
+	}
 	if (!_userpic.isCurrentView(view.cloud)) {
 		if (!_userpic.empty()) {
 			view.cloud = _userpic.createView();
@@ -347,18 +351,31 @@ void PeerData::paintUserpic(
 }
 
 void PeerData::loadUserpic() {
+	if (const auto user = secretChatUser()) {
+		user->loadUserpic();
+		return;
+	}
 	_userpic.load(&session(), userpicOrigin());
 }
 
 bool PeerData::hasUserpic() const {
+	if (const auto user = secretChatUser()) {
+		return user->hasUserpic();
+	}
 	return !_userpic.empty();
 }
 
 Ui::PeerUserpicView PeerData::activeUserpicView() {
+	if (const auto user = secretChatUser()) {
+		return user->activeUserpicView();
+	}
 	return { .cloud = _userpic.empty() ? nullptr : _userpic.activeView() };
 }
 
 Ui::PeerUserpicView PeerData::createUserpicView() {
+	if (const auto user = secretChatUser()) {
+		return user->createUserpicView();
+	}
 	if (_userpic.empty()) {
 		return {};
 	}
@@ -372,6 +389,9 @@ bool PeerData::useEmptyUserpic(Ui::PeerUserpicView &view) const {
 }
 
 InMemoryKey PeerData::userpicUniqueKey(Ui::PeerUserpicView &view) const {
+	if (const auto user = secretChatUser()) {
+		return user->userpicUniqueKey(view);
+	}
 	return useEmptyUserpic(view)
 		? ensureEmptyUserpic()->uniqueKey()
 		: inMemoryKey(_userpic.location());
@@ -428,26 +448,44 @@ QImage PeerData::generateUserpicImage(
 }
 
 ImageLocation PeerData::userpicLocation() const {
+	if (const auto user = secretChatUser()) {
+		return user->userpicLocation();
+	}
 	return _userpic.location();
 }
 
 bool PeerData::userpicPhotoUnknown() const {
+	if (const auto user = secretChatUser()) {
+		return user->userpicPhotoUnknown();
+	}
 	return (_userpicPhotoId == kUnknownPhotoId);
 }
 
 PhotoId PeerData::userpicPhotoId() const {
+	if (const auto user = secretChatUser()) {
+		return user->userpicPhotoId();
+	}
 	return userpicPhotoUnknown() ? 0 : _userpicPhotoId;
 }
 
 bool PeerData::userpicHasVideo() const {
+	if (const auto user = secretChatUser()) {
+		return user->userpicHasVideo();
+	}
 	return _userpicHasVideo != 0;
 }
 
 Data::FileOrigin PeerData::userpicOrigin() const {
+	if (const auto user = secretChatUser()) {
+		return user->userpicOrigin();
+	}
 	return Data::FileOriginPeerPhoto(id);
 }
 
 Data::FileOrigin PeerData::userpicPhotoOrigin() const {
+	if (const auto user = secretChatUser()) {
+		return user->userpicPhotoOrigin();
+	}
 	return (isUser() && userpicPhotoId())
 		? Data::FileOriginUserPhoto(peerToUser(id).bare, userpicPhotoId())
 		: Data::FileOrigin();
@@ -515,7 +553,9 @@ QString PeerData::computeUnavailableReason() const {
 
 // This is duplicated in CanPinMessagesValue().
 bool PeerData::canPinMessages() const {
-	if (const auto user = asUser()) {
+	if (isSecretChat()) {
+		return false;
+	} else if (const auto user = asUser()) {
 		return !user->amRestricted(ChatRestriction::PinMessages);
 	} else if (const auto chat = asChat()) {
 		return chat->amIn()
@@ -554,7 +594,9 @@ bool PeerData::canManageTopics() const {
 }
 
 bool PeerData::canEditMessagesIndefinitely() const {
-	if (const auto user = asUser()) {
+	if (isSecretChat()) {
+		return false;
+	} else if (const auto user = asUser()) {
 		return user->isSelf();
 	} else if (const auto chat = asChat()) {
 		return false;
@@ -785,6 +827,10 @@ void PeerData::fillNames() {
 PeerData::~PeerData() = default;
 
 void PeerData::updateFull() {
+	if (const auto user = secretChatUser()) {
+		user->updateFull();
+		return;
+	}
 	if (!_lastFullUpdate
 		|| crl::now() > _lastFullUpdate + kUpdateFullPeerTimeout) {
 		updateFullForced();
@@ -792,6 +838,10 @@ void PeerData::updateFull() {
 }
 
 void PeerData::updateFullForced() {
+	if (const auto user = secretChatUser()) {
+		user->updateFullForced();
+		return;
+	}
 	session().api().requestFullPeer(this);
 	if (const auto channel = asChannel()) {
 		if (!channel->amCreator() && !channel->inviter) {
@@ -879,6 +929,31 @@ const ChannelData *PeerData::asChannelOrMigrated() const {
 	return migrateTo();
 }
 
+SecretChatData *PeerData::asSecretChat() {
+	return isSecretChat() ? static_cast<SecretChatData*>(this) : nullptr;
+}
+
+const SecretChatData *PeerData::asSecretChat() const {
+	return isSecretChat()
+		? static_cast<const SecretChatData*>(this)
+		: nullptr;
+}
+
+UserData *PeerData::secretChatUser() const {
+	const auto secretChat = asSecretChat();
+	return secretChat ? secretChat->user() : nullptr;
+}
+
+UserData *PeerData::asOneOnOne() {
+	if (const auto user = secretChatUser()) {
+		return user;
+	}
+	return asUser();
+}
+
+const UserData *PeerData::asOneOnOne() const {
+	return const_cast<PeerData*>(this)->asOneOnOne();
+}
 ChatData *PeerData::migrateFrom() const {
 	if (const auto megagroup = asMegagroup()) {
 		return megagroup->amIn()
@@ -918,17 +993,24 @@ const QString &PeerData::topBarNameText() const {
 		if (!user->nameOrPhone.isEmpty()) {
 			return user->nameOrPhone;
 		}
+	} else if (const auto user = secretChatUser()) {
+		return user->topBarNameText();
 	}
 	return _name;
 }
 
 int PeerData::nameVersion() const {
+	if (const auto user = secretChatUser()) {
+		return user->nameVersion();
+	}
 	return _nameVersion;
 }
 
 const QString &PeerData::name() const {
 	if (const auto to = migrateTo()) {
 		return to->name();
+	} else if (const auto user = secretChatUser()) {
+		return user->name();
 	}
 	return _name;
 }
@@ -936,6 +1018,10 @@ const QString &PeerData::name() const {
 const QString &PeerData::shortName() const {
 	if (const auto user = asUser()) {
 		return user->firstName.isEmpty() ? user->lastName : user->firstName;
+	} else if (const auto to = migrateTo()) {
+		return to->shortName();
+	} else if (const auto user = secretChatUser()) {
+		return user->shortName();
 	}
 	return _name;
 }
@@ -1286,7 +1372,11 @@ int PeerData::slowmodeSecondsLeft() const {
 }
 
 bool PeerData::canManageGroupCall() const {
-	if (const auto chat = asChat()) {
+	if (isSecretChat()) {
+		return false;
+	} else if (const auto user = asUser()) {
+		return user->isSelf();
+	} else if (const auto chat = asChat()) {
 		return chat->amCreator()
 			|| (chat->adminRights() & ChatAdminRight::ManageCall);
 	} else if (const auto group = asChannel()) {
