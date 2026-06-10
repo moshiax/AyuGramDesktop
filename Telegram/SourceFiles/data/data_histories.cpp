@@ -16,10 +16,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_folder.h"
 #include "data/data_forum.h"
 #include "data/data_forum_topic.h"
+#include "data/data_saved_music.h"
+#include "data/data_saved_sublist.h"
+#include "data/data_secret_chat.h"
+#include "data/data_session.h"
 #include "data/data_user.h"
 #include "base/unixtime.h"
 #include "base/random.h"
 #include "main/main_session.h"
+#include "secret_chats/secret_chats_instance.h"
 #include "window/notifications_manager.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -144,7 +149,8 @@ void Histories::clearAll() {
 
 void Histories::readInbox(not_null<History*> history) {
 	DEBUG_LOG(("Reading: readInbox called."));
-	if (history->peer->isSecretChat()) {
+	if (const auto secret = history->peer->asSecretChat()) {
+		secret->session().secretChats().readHistory(secret);
 		return;
 	} else if (history->lastServerMessageKnown()) {
 		const auto last = history->lastServerMessage();
@@ -223,7 +229,8 @@ void Histories::readInboxTill(
 		bool force) {
 	Expects(IsServerMsgId(tillId) || (!tillId && !force));
 
-	if (history->peer->isSecretChat()) {
+	if (const auto secret = history->peer->asSecretChat()) {
+		secret->session().secretChats().readHistory(secret);
 		return;
 	}
 
