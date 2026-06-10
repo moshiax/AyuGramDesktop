@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/cache/storage_cache_database.h"
 #include "data/stickers/data_stickers_set.h"
 #include "data/data_drafts.h"
+#include "data/data_peer_id.h"
 
 class History;
 
@@ -164,6 +165,15 @@ public:
 	void markBotTrustedOpenWebView(PeerId botId);
 	[[nodiscard]] bool isBotTrustedOpenWebView(PeerId botId);
 
+	[[nodiscard]] std::vector<SecretChatId> secretChatsIds() const;
+	[[nodiscard]] int32 secretChatsQts() const {
+		return _secretChatsQts;
+	}
+	void writeSecretChatsQts(int32 qts);
+	void writeSecretChatState(SecretChatId id, const QByteArray &serialized);
+	[[nodiscard]] QByteArray readSecretChatState(SecretChatId id) const;
+	void removeSecretChat(SecretChatId id);
+
 	[[nodiscard]] bool encrypt(
 		const void *src,
 		void *dst,
@@ -243,6 +253,8 @@ private:
 
 	void readTrustedBots();
 	void writeTrustedBots();
+	void readSecretChats();
+	void writeSecretChatsIndex();
 
 	std::optional<RecentHashtagPack> saveRecentHashtags(
 		Fn<RecentHashtagPack()> getPack,
@@ -298,6 +310,13 @@ private:
 	qint32 _cacheBigFileTotalTimeLimit = 0;
 
 	base::flat_map<PeerId, base::flags<BotTrustFlag>> _trustedBots;
+	struct SecretChatKeys {
+		FileKey state = 0;
+		FileKey history = 0;
+	};
+	base::flat_map<SecretChatId, SecretChatKeys> _secretChatsMap;
+	FileKey _secretChatsIndexKey = 0;
+	int32 _secretChatsQts = -1;
 	bool _trustedBotsRead = false;
 	bool _readingUserSettings = false;
 	bool _recentHashtagsAndBotsWereRead = false;

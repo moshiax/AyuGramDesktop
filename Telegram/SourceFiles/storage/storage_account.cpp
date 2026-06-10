@@ -87,6 +87,7 @@ enum { // Local Storage Keys
 	lskSelfSerialized = 0x15, // serialized self
 	lskMasksKeys = 0x16, // no data
 	lskCustomEmojiKeys = 0x17, // no data
+	lskSecretChats = 0x18, // data: quint64 index key
 };
 
 auto EmptyMessageDraftSources()
@@ -233,6 +234,11 @@ base::flat_set<QString> Account::collectGoodNames() const {
 	for (const auto &[key, value] : _draftCursorsMap) {
 		push(value);
 	}
+	for (const auto &[id, keys] : _secretChatsMap) {
+		push(keys.state);
+		push(keys.history);
+	}
+	push(_secretChatsIndexKey);
 	for (const auto &value : keys) {
 		push(value);
 	}
@@ -294,6 +300,7 @@ Account::ReadMapResult Account::readMapWith(
 	quint64 savedGifsKey = 0;
 	quint64 legacyBackgroundKeyDay = 0, legacyBackgroundKeyNight = 0;
 	quint64 userSettingsKey = 0, recentHashtagsAndBotsKey = 0, exportSettingsKey = 0;
+	quint64 secretChatsIndexKey = 0;
 	while (!map.stream.atEnd()) {
 		quint32 keyType;
 		map.stream >> keyType;
@@ -399,6 +406,9 @@ Account::ReadMapResult Account::readMapWith(
 				>> featuredCustomEmojiKey
 				>> archivedCustomEmojiKey;
 		} break;
+		case lskSecretChats: {
+			map.stream >> secretChatsIndexKey;
+		} break;
 		default:
 			LOG(("App Error: unknown key type in encrypted map: %1").arg(keyType));
 			return ReadMapResult::Failed;
@@ -434,6 +444,7 @@ Account::ReadMapResult Account::readMapWith(
 	_settingsKey = userSettingsKey;
 	_recentHashtagsAndBotsKey = recentHashtagsAndBotsKey;
 	_exportSettingsKey = exportSettingsKey;
+	_secretChatsIndexKey = secretChatsIndexKey;
 	_oldMapVersion = mapData.version;
 
 	if (_oldMapVersion < AppVersion) {
@@ -444,6 +455,9 @@ Account::ReadMapResult Account::readMapWith(
 
 	if (_locationsKey) {
 		readLocations();
+	}
+	if (_secretChatsIndexKey) {
+		readSecretChats();
 	}
 	if (_legacyBackgroundKeyDay || _legacyBackgroundKeyNight) {
 		Local::moveLegacyBackground(
@@ -539,6 +553,9 @@ void Account::writeMap() {
 	if (_installedCustomEmojiKey || _featuredCustomEmojiKey || _archivedCustomEmojiKey) {
 		mapSize += sizeof(quint32) + 3 * sizeof(quint64);
 	}
+	if (_secretChatsIndexKey) {
+		mapSize += sizeof(quint32) + sizeof(quint64);
+	}
 
 	EncryptedDescriptor mapData(mapSize);
 	if (!self.isEmpty()) {
@@ -598,6 +615,9 @@ void Account::writeMap() {
 			<< quint64(_featuredCustomEmojiKey)
 			<< quint64(_archivedCustomEmojiKey);
 	}
+	if (_secretChatsIndexKey) {
+		mapData.stream << quint32(lskSecretChats) << quint64(_secretChatsIndexKey);
+	}
 	map.writeEncrypted(mapData, _localKey);
 
 	_mapChanged = false;
@@ -622,6 +642,9 @@ void Account::reset() {
 	_installedCustomEmojiKey = 0;
 	_featuredCustomEmojiKey = 0;
 	_archivedCustomEmojiKey = 0;
+	_secretChatsMap.clear();
+	_secretChatsIndexKey = 0;
+	_secretChatsQts = -1;
 	_legacyBackgroundKeyDay = _legacyBackgroundKeyNight = 0;
 	_settingsKey = _recentHashtagsAndBotsKey = _exportSettingsKey = 0;
 	_oldMapVersion = 0;
@@ -2990,6 +3013,38 @@ bool Account::isBotTrustedOpenWebView(PeerId botId) {
 	const auto i = _trustedBots.find(botId);
 	return (i != end(_trustedBots))
 		&& ((i->second & BotTrustFlag::OpenWebView) != 0);
+}
+
+std::vector<SecretChatId> Account::secretChatsIds() const {
+	auto result = std::vector<SecretChatId>();
+	result.reserve(_secretChatsMap.size());
+	for (const auto &[id, keys] : _secretChatsMap) {
+		result.push_back(id);
+	}
+	return result;
+}
+
+void Account::writeSecretChatsQts(int32 qts) {
+	if (_secretChatsQts == qts) {
+		return;
+	}
+	_secretChatsQts = qts;
+	writeSecretChatsIndex();
+}
+
+void Account::removeSecretChat(SecretChatId id) {
+	const auto i = _secretChatsMap.find(id);
+	if (i == _secretChatsMap.cend()) {
+		return;
+	}
+	if (i->second.state) {
+		ClearKey(i->second.state, _basePath);
+	}
+	if (i->second.history) {
+		ClearKey(i->second.history, _basePath);
+	}
+	_secretChatsMap.erase(i);
+	writeSecretChatsIndex();
 }
 
 bool Account::encrypt(

@@ -35,6 +35,9 @@ class ScheduledMessages;
 class SponsoredMessages;
 } // namespace Data
 
+namespace SecretChats {
+class Instance;
+} // namespace SecretChats
 namespace Storage {
 class DownloadManagerMtproto;
 class Uploader;
@@ -105,6 +108,9 @@ public:
 
 	[[nodiscard]] Data::Changes &changes() const {
 		return *_changes;
+	}
+	[[nodiscard]] SecretChats::Instance &secretChats() const {
+		return *_secretChats;
 	}
 	[[nodiscard]] Data::SponsoredMessages &sponsoredMessages() const {
 		return *_sponsoredMessages;
@@ -233,6 +239,7 @@ private:
 	const std::unique_ptr<SendAsPeers> _sendAsPeers;
 	const std::unique_ptr<InlineBots::AttachWebView> _attachWebView;
 	const std::unique_ptr<Data::ScheduledMessages> _scheduledMessages;
+	const std::unique_ptr<SecretChats::Instance> _secretChats;
 	const std::unique_ptr<Data::SponsoredMessages> _sponsoredMessages;
 
 	const std::unique_ptr<Support::Helper> _supportHelper;

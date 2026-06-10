@@ -1382,6 +1382,14 @@ PRIVATE
     profile/profile_block_widget.h
     profile/profile_cover_drop_area.cpp
     profile/profile_cover_drop_area.h
+    secret_chats/secret_chats_chat.cpp
+    secret_chats/secret_chats_chat.h
+    secret_chats/secret_chats_encryption.cpp
+    secret_chats/secret_chats_encryption.h
+    secret_chats/secret_chats_instance.cpp
+    secret_chats/secret_chats_instance.h
+    secret_chats/secret_chats_store.cpp
+    secret_chats/secret_chats_store.h
     settings/business/settings_away_message.cpp
     settings/business/settings_away_message.h
     settings/business/settings_shortcut_messages.cpp
@@ -1487,6 +1495,16 @@ PRIVATE
     storage/serialize_peer.h
     storage/storage_account.cpp
     storage/storage_account.h
+    secret_chats/secret_chats_chat.cpp
+    secret_chats/secret_chats_chat.h
+    secret_chats/secret_chats_encryption.cpp
+    secret_chats/secret_chats_encryption.h
+    secret_chats/secret_chats_instance.cpp
+    secret_chats/secret_chats_instance.h
+    secret_chats/secret_chats_store.cpp
+    secret_chats/secret_chats_store.h
+    storage/storage_account_secret_chat_legacy.cpp
+    storage/storage_account_secret_chat_legacy.h
     storage/storage_cloud_blob.cpp
     storage/storage_cloud_blob.h
     storage/storage_domain.cpp
