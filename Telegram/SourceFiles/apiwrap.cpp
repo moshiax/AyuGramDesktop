@@ -3640,6 +3640,10 @@ void ApiWrap::sendUploadedPhoto(
 		FullMsgId localId,
 		Api::RemoteFileInfo info,
 		Api::SendOptions options) {
+	if (peerIsSecretChat(localId.peer)) {
+		_session->secretChats().sendUploadedFile(localId, info);
+		return;
+	}
 	if (const auto item = _session->data().message(localId)) {
 		// AyuGram useScheduledMessages
 		const auto settings = &AyuSettings::getInstance();
@@ -3661,6 +3665,10 @@ void ApiWrap::sendUploadedDocument(
 		FullMsgId localId,
 		Api::RemoteFileInfo info,
 		Api::SendOptions options) {
+	if (peerIsSecretChat(localId.peer)) {
+		_session->secretChats().sendUploadedFile(localId, info);
+		return;
+	}
 	if (const auto item = _session->data().message(localId)) {
 		if (!item->media() || !item->media()->document()) {
 			return;

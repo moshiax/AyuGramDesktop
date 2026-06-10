@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_document.h"
 #include "data/data_photo.h"
 #include "data/data_channel.h" // ChannelData::addsSignature.
+#include "data/data_secret_chat.h"
 #include "data/data_user.h" // UserData::name
 #include "data/data_session.h"
 #include "data/data_file_origin.h"
@@ -32,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/localimageloader.h"
 #include "storage/file_upload.h"
 #include "mainwidget.h"
+#include "secret_chats/secret_chats_instance.h"
 #include "apiwrap.h"
 
 namespace Api {
@@ -354,6 +356,12 @@ void FillMessagePostFlags(
 void SendConfirmedFile(
 		not_null<Main::Session*> session,
 		const std::shared_ptr<FilePrepareResult> &file) {
+	if (const auto peer = session->data().peerLoaded(file->to.peer)) {
+		if (const auto secret = peer->asSecretChat()) {
+			session->secretChats().sendFile(secret, file);
+			return;
+		}
+	}
 	const auto isEditing = (file->type != SendMediaType::Audio)
 		&& (file->to.replaceMediaOf != 0);
 	const auto newId = FullMsgId(
