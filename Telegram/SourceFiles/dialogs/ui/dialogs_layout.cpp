@@ -694,7 +694,7 @@ void PaintRow(
 		p.setPen(context.active
 			? st::dialogsNameFgActive
 			: from->isSecretChat()
-			? st::boxTextFgGood
+			? st::secretChatFg
 			: context.selected
 			? st::dialogsNameFgOver
 			: st::dialogsNameFg);

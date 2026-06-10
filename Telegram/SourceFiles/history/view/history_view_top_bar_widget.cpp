@@ -643,7 +643,7 @@ void TopBarWidget::paintTopBar(Painter &p) {
 		const auto namewidth = availableWidth - badgeWidth;
 
 		p.setPen(namePeer->isSecretChat()
-			? st::boxTextFgGood
+			? st::secretChatFg
 			: st::dialogsNameFg);
 		_title.drawElided(
 			p,

@@ -28,6 +28,7 @@ constexpr auto kNightBaseFile = ":/gui/night-custom-base.tdesktop-theme"_cs;
 
 const auto kColorizeIgnoredKeys = base::flat_set<QLatin1String>{ {
 	qstr("boxTextFgGood"),
+	qstr("secretChatFg"),
 	qstr("boxTextFgError"),
 	qstr("callIconFg"),
 	qstr("historyPeer1NameFg"),
