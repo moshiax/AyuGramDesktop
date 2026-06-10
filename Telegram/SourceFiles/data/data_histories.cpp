@@ -363,10 +363,11 @@ void Histories::requestDialogEntry(not_null<Data::Folder*> folder) {
 void Histories::requestDialogEntry(
 		not_null<History*> history,
 		Fn<void()> callback) {
-	if (history->peer->isSecretChat()) {
-		if (callback) {
-			callback();
+	if (const auto channel = history->peer->asChannel()) {
+		if (channel->isCommunity()) {
+			return;
 		}
+	} else if (history->peer->isSecretChat()) {
 		return;
 	}
 	const auto i = _dialogRequests.find(history);
