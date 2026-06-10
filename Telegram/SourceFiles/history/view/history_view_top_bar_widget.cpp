@@ -309,7 +309,7 @@ void TopBarWidget::refreshLang() {
 
 void TopBarWidget::call() {
 	if (const auto peer = _activeChat.key.peer()) {
-		if (const auto user = peer->asUser()) {
+		if (const auto user = peer->asOneOnOne()) {
 			Core::App().calls().startOutgoingCall(user, false);
 		}
 	}
@@ -612,6 +612,14 @@ void TopBarWidget::paintTopBar(Painter &p) {
 				TopBarNameText(namePeer, _activeChat.section),
 				Ui::NameTextOptions());
 		}
+		if (namePeer->isSecretChat()) {
+			const auto &icon = st::topBarSecretChatIcon;
+			const auto top = nametop
+				+ (st::msgNameStyle.font->height - icon.height()) / 2;
+			icon.paint(p, nameleft, top, width());
+			nameleft += icon.width() + st::dialogsChatTypeSkip;
+			availableWidth -= icon.width() + st::dialogsChatTypeSkip;
+		}
 		const auto badgeWidth = _titleBadge.drawGetWidth(
 			p,
 			QRect(
@@ -634,7 +642,9 @@ void TopBarWidget::paintTopBar(Painter &p) {
 			});
 		const auto namewidth = availableWidth - badgeWidth;
 
-		p.setPen(st::dialogsNameFg);
+		p.setPen(namePeer->isSecretChat()
+			? st::boxTextFgGood
+			: st::dialogsNameFg);
 		_title.drawElided(
 			p,
 			nameleft,
@@ -1245,10 +1255,10 @@ void TopBarWidget::updateControlsVisibility() {
 
 	const auto callsEnabled = [&] {
 		if (const auto peer = _activeChat.key.peer()) {
-			if (const auto user = peer->asUser()) {
+			if (const auto user = peer->asOneOnOne()) {
 				return !user->isSelf()
 					&& !user->isBot()
-					&& !peer->isServiceUser();
+					&& !user->isServiceUser();
 			}
 		}
 		return false;
@@ -1667,6 +1677,8 @@ bool TopBarWidget::trackOnlineOf(not_null<PeerData*> user) const {
 		return false;
 	} else if (peer->isUser()) {
 		return (peer == user);
+	} else if (peer->isSecretChat()) {
+		return (peer->secretChatUser() == user);
 	} else if (const auto chat = peer->asChat()) {
 		return chat->participants.contains(user->asUser());
 	} else if (const auto channel = peer->asMegagroup()) {
@@ -1687,7 +1699,7 @@ void TopBarWidget::updateOnlineDisplay() {
 	QString text;
 	const auto now = base::unixtime::now();
 	bool titlePeerTextOnline = false;
-	if (const auto user = peer->asUser()) {
+	if (const auto user = peer->asOneOnOne()) {
 		if (session().supportMode()
 			&& !session().supportHelper().infoCurrent(user).text.empty()) {
 			text = QString::fromUtf8("\xe2\x9a\xa0\xef\xb8\x8f check info");
@@ -1786,7 +1798,7 @@ void TopBarWidget::updateOnlineDisplayTimer() {
 		const auto hisTimeout = Data::OnlineChangeTimeout(user, now);
 		accumulate_min(minTimeout, hisTimeout);
 	};
-	if (const auto user = peer->asUser()) {
+	if (const auto user = peer->asOneOnOne()) {
 		handleUser(user);
 	} else if (const auto chat = peer->asChat()) {
 		for (const auto &user : chat->participants) {
