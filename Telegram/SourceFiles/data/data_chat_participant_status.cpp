@@ -114,7 +114,7 @@ bool CanSendAnyOf(
 		bool forbidInForums) {
 	if (const auto secretChat = peer->asSecretChat()) {
 		return (secretChat->state() == SecretChatState::Ready)
-			&& (rights & ChatRestriction::SendOther);
+			&& (rights & kSecretChatSendRights);
 	} else if (const auto user = peer->asUser()) {
 		if (user->isInaccessible() || user->isRepliesChat()) {
 			return false;
