@@ -1033,7 +1033,10 @@ void DocumentData::save(
 		}
 	} else {
 		status = FileReady;
-		auto reader = owner().streaming().sharedReader(this, origin, true);
+		auto reader = std::shared_ptr<Media::Streaming::Reader>();
+		if (!isSecretFile()) {
+			reader = owner().streaming().sharedReader(this, origin, true);
+		}
 		if (reader) {
 			_loader = std::make_unique<Storage::StreamedFileDownloader>(
 				&session(),
@@ -1068,16 +1071,24 @@ void DocumentData::save(
 				autoLoading,
 				cacheTag());
 		} else {
-			_loader = std::make_unique<mtpFileLoader>(
-				&session(),
-				StorageFileLocation(
+			const auto location = isSecretFile()
+				? StorageFileLocation(
+					_dc,
+					session().userId(),
+					MTP_inputEncryptedFileLocation(
+						MTP_long(id),
+						MTP_long(_access)))
+				: StorageFileLocation(
 					_dc,
 					session().userId(),
 					MTP_inputDocumentFileLocation(
 						MTP_long(id),
 						MTP_long(_access),
 						MTP_bytes(_fileReference),
-						MTP_string())),
+						MTP_string()));
+			_loader = std::make_unique<mtpFileLoader>(
+				&session(),
+				location,
 				origin,
 				locationType(),
 				toFile,
@@ -1729,6 +1740,15 @@ void DocumentData::setStoryMedia(bool value) {
 
 bool DocumentData::storyMedia() const {
 	return (_flags & Flag::StoryDocument);
+}
+
+void DocumentData::setIsSecretFile() {
+	_flags |= Flag::SecretFile;
+	setMaybeSupportsStreaming(false);
+}
+
+bool DocumentData::isSecretFile() const {
+	return (_flags & Flag::SecretFile);
 }
 
 void DocumentData::setContentUrl(const QString &url) {
