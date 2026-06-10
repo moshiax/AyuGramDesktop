@@ -1310,7 +1310,9 @@ bool PeerData::amAnonymous() const {
 }
 
 bool PeerData::canRevokeFullHistory() const {
-	if (const auto user = asUser()) {
+	if (const auto secretChat = asSecretChat()) {
+		return (secretChat->state() == SecretChatState::Ready);
+	} else if (const auto user = asUser()) {
 		return !isSelf()
 			&& (!user->isBot() || user->isSupport())
 			&& session().serverConfig().revokePrivateInbox

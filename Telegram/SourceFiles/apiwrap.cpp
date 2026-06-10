@@ -2043,6 +2043,14 @@ void ApiWrap::deleteHistory(
 		not_null<PeerData*> peer,
 		bool justClear,
 		bool revoke) {
+	if (const auto secretChat = peer->asSecretChat()) {
+		if (justClear) {
+			_session->secretChats().clearHistory(secretChat, revoke);
+		} else {
+			_session->secretChats().deleteChat(secretChat, revoke);
+		}
+		return;
+	}
 	auto deleteTillId = MsgId(0);
 	const auto history = _session->data().history(peer);
 	if (justClear) {

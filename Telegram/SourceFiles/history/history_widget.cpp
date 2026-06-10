@@ -4298,7 +4298,7 @@ void HistoryWidget::deleteSecretChat() {
 		.confirmed = [=](Fn<void()> &&close) {
 			close();
 			Core::App().closeChatFromWindows(secretChat);
-			session->secretChats().deleteChat(secretChat);
+				session->secretChats().deleteChat(secretChat, false);
 		},
 		.confirmText = tr::lng_secret_chat_delete_button(tr::now),
 		.confirmStyle = &st::attentionBoxButton,
