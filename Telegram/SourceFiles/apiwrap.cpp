@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_forum.h"
 #include "data/data_saved_sublist.h"
 #include "data/data_search_controller.h"
+#include "data/data_secret_chat.h"
 #include "data/data_session.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
@@ -65,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "main/main_account.h"
+#include "secret_chats/secret_chats_instance.h"
 #include "ui/boxes/confirm_box.h"
 #include "boxes/sticker_set_box.h"
 #include "boxes/premium_limits_box.h"
@@ -3696,8 +3698,33 @@ void ApiWrap::sendShortcutMessages(
 void ApiWrap::sendMessage(MessageToSend &&message) {
 	const auto history = message.action.history;
 	const auto peer = history->peer;
-	if (peer->isSecretChat()) {
-		LOG(("SecretChats Error: sendMessage reached a secret chat."));
+	if (const auto secret = peer->asSecretChat()) {
+		if (message.action.clearDraft) {
+			history->clearLocalDraft(MsgId());
+		}
+		auto left = TextWithEntities{
+			message.textWithTags.text,
+			TextUtilities::ConvertTextTagsToEntities(
+				message.textWithTags.tags),
+		};
+		const auto prepareFlags = Ui::ItemTextOptions(
+			history,
+			_session->user()).flags;
+		TextUtilities::PrepareForSending(left, prepareFlags);
+
+		static constexpr auto kSecretLengthLimit = 4096;
+		auto sending = tr::marked();
+		while (TextUtilities::CutPart(
+			sending,
+			left,
+			kSecretLengthLimit)) {
+			TextUtilities::Trim(sending);
+			if (!sending.empty()) {
+				_session->secretChats().sendText(
+					secret,
+					sending);
+			}
+		}
 		return;
 	}
 	auto &textWithTags = message.textWithTags;
