@@ -1,4 +1,4 @@
-/*
+﻿/*
 This file is part of Telegram Desktop,
 the official desktop application for the Telegram messaging service.
 
@@ -5353,6 +5353,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_secret_chat_joined" = "{user} joined your secret chat";
 "lng_secret_chat_created" = "You joined the secret chat";
 "lng_secret_chat_closed" = "Secret chat cancelled";
+"lng_secret_chat_key_title" = "Encryption Key";
+"lng_secret_chat_key_about" = "This image and text were derived from the encryption key for this secret chat with {user}.";
+"lng_secret_chat_key_about_verify" = "If they look the same on {user}'s device, end-to-end encryption is guaranteed.";
+"lng_secret_chat_key_link" = "Learn more at telegram.org";
 "ayu_ClearAyuAttachmentsNotification" = "AyuGram attachments folder cleared";
 "ayu_ClearTelegramDatabase" = "Clear Telegram Database";
 "ayu_ClearAyuDatabaseNotification" = "AyuGram database cleared";
@@ -5468,10 +5472,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_UpdateAyuGram" = "Update AyuGram";
 "ayu_UtilityRestartRequired" = "App will close in 5 seconds.";
 
-"lng_secret_chat_start" = "Start Secret Chat";
-"lng_secret_chat_start_sure" = "Are you sure you want to start a secret chat with {user}?";
-"lng_secret_chat_start_button" = "Start";
-"lng_secret_chat_waiting" = "Waiting for {user} to get online...";
-"lng_secret_chat_joined" = "{user} joined your secret chat";
-"lng_secret_chat_created" = "You joined the secret chat";
 "lng_secret_chat_closed" = "Secret chat cancelled";

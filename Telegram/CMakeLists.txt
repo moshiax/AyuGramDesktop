@@ -370,6 +370,8 @@ PRIVATE
     boxes/reactions_settings_box.h
     boxes/report_messages_box.cpp
     boxes/report_messages_box.h
+    boxes/secret_chat_key_box.cpp
+    boxes/secret_chat_key_box.h
     boxes/ringtones_box.cpp
     boxes/ringtones_box.h
     boxes/self_destruction_box.cpp

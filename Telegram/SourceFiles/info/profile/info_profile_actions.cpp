@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/business/data_business_info.h"
 #include "data/data_peer_values.h"
 #include "data/data_session.h"
+#include "data/data_secret_chat.h"
 #include "data/data_folder.h"
 #include "data/data_forum_topic.h"
 #include "data/data_channel.h"
@@ -41,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/peers/add_bot_to_chat_box.h"
 #include "boxes/peers/edit_contact_box.h"
 #include "boxes/report_messages_box.h"
+#include "boxes/secret_chat_key_box.h"
 #include "boxes/translate_box.h"
 #include "lang/lang_keys.h"
 #include "menu/menu_mute.h"
@@ -841,6 +843,7 @@ private:
 	void addJoinChannelAction(not_null<ChannelData*> channel);
 	void fillUserActions(not_null<UserData*> user);
 	void fillChannelActions(not_null<ChannelData*> channel);
+	void fillSecretChatActions(not_null<SecretChatData*> chat);
 
 	not_null<Controller*> _controller;
 	not_null<Ui::RpWidget*> _parent;
@@ -1883,6 +1886,19 @@ void ActionsFiller::fillChannelActions(
 	}
 }
 
+void ActionsFiller::fillSecretChatActions(
+		not_null<SecretChatData*> chat) {
+	const auto controller = _controller->parentController();
+	AddActionButton(
+		_wrap,
+		tr::lng_secret_chat_key_title(),
+		chat->keyHashValue() | rpl::map([](const QByteArray &keyHash) {
+			return !keyHash.isEmpty();
+		}),
+		[=] { controller->show(Box(SecretChatKeyBox, chat)); },
+		&st::infoIconEncryptionKey);
+}
+
 object_ptr<Ui::RpWidget> ActionsFiller::fill() {
 	auto wrapResult = [=](auto &&callback) {
 		_wrap = object_ptr<Ui::VerticalLayout>(_parent);
@@ -1901,6 +1917,10 @@ object_ptr<Ui::RpWidget> ActionsFiller::fill() {
 		}
 		return wrapResult([=] {
 			fillChannelActions(channel);
+		});
+	} else if (auto secretChat = _peer->asSecretChat()) {
+		return wrapResult([=] {
+			fillSecretChatActions(secretChat);
 		});
 	}
 	return { nullptr };
