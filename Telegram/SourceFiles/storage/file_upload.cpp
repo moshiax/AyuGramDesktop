@@ -67,6 +67,13 @@ constexpr auto kAcceptAsFastIfTotalAtLeast = 512 * 1024;
 	return Core::IsMimeSticker(mime) ? "WEBP" : "JPG";
 }
 
+[[nodiscard]] int64 BigFileThreshold(
+		const std::shared_ptr<FilePrepareResult> &file) {
+	return file->bigFileThresholdOverride
+		? file->bigFileThresholdOverride
+		: kUseBigFilesFrom;
+}
+
 } // namespace
 
 struct Uploader::Entry {
@@ -385,8 +392,9 @@ QByteArray Uploader::readDocPart(not_null<Entry*> entry) {
 	const auto checked = [&](QByteArray result) {
 		if ((entry->file->type == SendMediaType::File
 			|| entry->file->type == SendMediaType::ThemeFile
-			|| entry->file->type == SendMediaType::Audio)
-			&& entry->docSize <= kUseBigFilesFrom) {
+			|| entry->file->type == SendMediaType::Audio
+			|| entry->file->type == SendMediaType::Round)
+			&& entry->docSize <= BigFileThreshold(entry->file)) {
 			entry->md5Hash.feed(result.data(), result.size());
 		}
 		if (result.isEmpty()
@@ -547,7 +555,7 @@ auto Uploader::sendDocPart(not_null<Entry*> entry, uchar dcIndex)
 			.bigPart = big,
 		});
 	};
-	if (entry->docSize > kUseBigFilesFrom) {
+	if (entry->docSize > BigFileThreshold(entry->file)) {
 		send(MTPupload_SaveBigFilePart(
 			MTP_long(entry->file->id),
 			MTP_int(part),
@@ -860,7 +868,8 @@ void Uploader::finishFront() {
 		QByteArray docMd5(32, Qt::Uninitialized);
 		hashMd5Hex(entry.md5Hash.result(), docMd5.data());
 
-		const auto file = (entry.docSize > kUseBigFilesFrom)
+		const auto file = (entry.docSize > BigFileThreshold(
+			entry.file))
 			? MTP_inputFileBig(
 				MTP_long(entry.file->id),
 				MTP_int(entry.docPartsCount),
