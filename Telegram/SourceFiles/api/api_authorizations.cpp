@@ -27,6 +27,7 @@ Authorizations::Entry ParseEntry(const MTPDauthorization &data) {
 	result.hash = data.is_current() ? 0 : data.vhash().v;
 	result.incomplete = data.is_password_pending();
 	result.callsDisabled = data.is_call_requests_disabled();
+	result.secretChatsDisabled = data.is_encrypted_requests_disabled();
 
 	const auto apiId = result.apiId = data.vapi_id().v;
 	const auto isTest = (apiId == TestApiId);
@@ -120,6 +121,7 @@ void Authorizations::reload() {
 			return ParseEntry(auth.data());
 		}) | ranges::to<List>;
 		refreshCallsDisabledHereFromCloud();
+		refreshSecretChatsDisabledHereFromCloud();
 		_listChanges.fire({});
 	}).fail([=] {
 		_requestId = 0;
@@ -135,6 +137,14 @@ void Authorizations::refreshCallsDisabledHereFromCloud() {
 	if (that != end(_list)
 		&& !_toggleCallsDisabledRequests.contains(0)) {
 		_callsDisabledHere = that->callsDisabled;
+	}
+}
+
+void Authorizations::refreshSecretChatsDisabledHereFromCloud() {
+	const auto that = ranges::find(_list, 0, &Entry::hash);
+	if (that != end(_list)
+		&& !_toggleSecretChatsDisabledRequests.contains(0)) {
+		_secretChatsDisabledHere = that->secretChatsDisabled;
 	}
 }
 
@@ -236,6 +246,36 @@ rpl::producer<bool> Authorizations::callsDisabledHereValue() const {
 
 rpl::producer<bool> Authorizations::callsDisabledHereChanges() const {
 	return _callsDisabledHere.changes();
+}
+
+void Authorizations::toggleSecretChatsDisabled(uint64 hash, bool disabled) {
+	if (const auto sent = _toggleSecretChatsDisabledRequests.take(hash)) {
+		_api.request(*sent).cancel();
+	}
+	using Flag = MTPaccount_ChangeAuthorizationSettings::Flag;
+	const auto id = _api.request(
+		MTPaccount_ChangeAuthorizationSettings(
+			MTP_flags(Flag::f_encrypted_requests_disabled),
+			MTP_long(hash),
+			MTP_bool(disabled),
+			MTPBool() // call_requests_disabled
+		)).done([=] {
+		_toggleSecretChatsDisabledRequests.remove(hash);
+	}).fail([=] {
+		_toggleSecretChatsDisabledRequests.remove(hash);
+	}).send();
+	_toggleSecretChatsDisabledRequests.emplace(hash, id);
+	if (!hash) {
+		_secretChatsDisabledHere = disabled;
+	}
+}
+
+bool Authorizations::secretChatsDisabledHere() const {
+	return _secretChatsDisabledHere.current();
+}
+
+rpl::producer<bool> Authorizations::secretChatsDisabledHereValue() const {
+	return _secretChatsDisabledHere.value();
 }
 
 QString Authorizations::ActiveDateString(TimeId active) {

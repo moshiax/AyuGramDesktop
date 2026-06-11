@@ -22,6 +22,7 @@ public:
 
 		bool incomplete = false;
 		bool callsDisabled = false;
+		bool secretChatsDisabled = false;
 		int apiId = 0;
 		TimeId activeTime = 0;
 		QString name, active, info, ip, location, system, platform;
@@ -53,10 +54,19 @@ public:
 	[[nodiscard]] rpl::producer<bool> callsDisabledHereValue() const;
 	[[nodiscard]] rpl::producer<bool> callsDisabledHereChanges() const;
 
+	void toggleSecretChatsDisabledHere(bool disabled) {
+		toggleSecretChatsDisabled(0, disabled);
+	}
+	void toggleSecretChatsDisabled(uint64 hash, bool disabled);
+	[[nodiscard]] bool secretChatsDisabledHere() const;
+	[[nodiscard]] rpl::producer<
+		bool> secretChatsDisabledHereValue() const;
+
 	[[nodiscard]] static QString ActiveDateString(TimeId active);
 
 private:
 	void refreshCallsDisabledHereFromCloud();
+	void refreshSecretChatsDisabledHereFromCloud();
 
 	MTP::Sender _api;
 	mtpRequestId _requestId = 0;
@@ -68,7 +78,11 @@ private:
 	rpl::variable<int> _ttlDays = 0;
 
 	base::flat_map<uint64, mtpRequestId> _toggleCallsDisabledRequests;
+	base::flat_map<
+		uint64,
+		mtpRequestId> _toggleSecretChatsDisabledRequests;
 	rpl::variable<bool> _callsDisabledHere;
+	rpl::variable<bool> _secretChatsDisabledHere;
 
 	crl::time _lastReceived = 0;
 	rpl::lifetime _lifetime;
