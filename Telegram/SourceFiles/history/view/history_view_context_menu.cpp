@@ -609,8 +609,9 @@ bool AddReplyToMessageAction(
 		: request.item;
 	const auto topic = item ? item->topic() : nullptr;
 	const auto peer = item ? item->history()->peer.get() : nullptr;
+	const auto secret = peer && peer->isSecretChat();
 	if (!item
-		|| !item->isRegular()
+		|| (secret ? item->isService() : !item->isRegular())
 		|| (context != Context::History && context != Context::Replies)) {
 		return false;
 	}
@@ -622,7 +623,7 @@ bool AddReplyToMessageAction(
 		return false;
 	}
 
-	const auto &quote = request.quote;
+	const auto quote = secret ? SelectedQuote() : request.quote;
 	auto text = quote.text.empty()
 		? tr::lng_context_reply_msg(tr::now)
 		: tr::lng_context_quote_and_reply(tr::now);
@@ -1165,6 +1166,8 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
 		}, &st::menuIconCopy);
 	}
 	if (request.overSelection
+		&& view
+		&& !view->history()->peer->isSecretChat()
 		&& !Ui::SkipTranslate(list->getSelectedText().rich)) {
 		const auto owner = &view->history()->owner();
 		result->addAction(tr::lng_context_translate_selected(tr::now), [=] {
@@ -1218,6 +1221,7 @@ base::unique_qptr<Ui::PopupMenu> FillContextMenu(
 					.append(item->originalText()))
 				: item->originalText();
 			if ((!item->translation() || !item->history()->translatedTo())
+				&& !item->history()->peer->isSecretChat()
 				&& !translate.text.isEmpty()
 				&& !Ui::SkipTranslate(translate)) {
 				result->addAction(tr::lng_context_translate(tr::now), [=] {
