@@ -2374,7 +2374,11 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 	};
 
 	const auto addReplyAction = [&](HistoryItem *item) {
-		if (!item || !item->isRegular()) {
+		if (!item) {
+			return;
+		} else if (_peer->isSecretChat()
+			? item->isService()
+			: !item->isRegular()) {
 			return;
 		}
 		const auto canSendReply = [&] {
@@ -2387,7 +2391,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 		}();
 		const auto canReply = canSendReply || item->allowsForward();
 		if (canReply) {
-			const auto selected = selectedQuote(item);
+			const auto selected = _peer->isSecretChat()
+				? HistoryView::SelectedQuote()
+				: selectedQuote(item);
 			auto text = selected
 				? tr::lng_context_quote_and_reply(tr::now)
 				: tr::lng_context_reply_msg(tr::now);
