@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_layers.h"
 #include "styles/style_boxes.h"
 #include "styles/style_menu_icons.h"
+#include "styles/style_settings.h"
 
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
@@ -1896,7 +1897,30 @@ void ActionsFiller::fillSecretChatActions(
 			return !keyHash.isEmpty();
 		}),
 		[=] { controller->show(Box(SecretChatKeyBox, chat)); },
-		&st::infoIconEncryptionKey);
+		&st::infoIconEncryptionKey)->entity();
+	const auto size = st::infoSecretChatKeySize;
+	const auto preview = Ui::CreateChild<Ui::RpWidget>(button);
+	preview->resize(size, size);
+	preview->setAttribute(Qt::WA_TransparentForMouseEvents);
+	preview->show();
+	const auto image = preview->lifetime().make_state<QImage>();
+	chat->keyHashValue(
+	) | rpl::on_next([=](const QByteArray &keyHash) {
+		*image = SecretChatKeyImage(keyHash, size);
+		preview->update();
+	}, preview->lifetime());
+	button->sizeValue(
+	) | rpl::on_next([=](QSize buttonSize) {
+		preview->moveToRight(
+			st::settingsButtonRightSkip,
+			(buttonSize.height() - size) / 2,
+			buttonSize.width());
+	}, preview->lifetime());
+	preview->paintRequest(
+	) | rpl::on_next([=] {
+		auto p = QPainter(preview);
+		p.drawImage(0, 0, *image);
+	}, preview->lifetime());
 }
 
 object_ptr<Ui::RpWidget> ActionsFiller::fill() {
