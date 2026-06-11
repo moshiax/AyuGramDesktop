@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/reactions/history_view_reactions_button.h"
 #include "history/view/history_view_replies_section.h"
 #include "history/view/history_view_scheduled_section.h"
+#include "history/view/history_view_secret_section.h"
 #include "media/player/media_player_instance.h"
 #include "media/view/media_view_open_common.h"
 #include "data/stickers/data_custom_emoji.h"
@@ -1053,12 +1054,24 @@ void SessionNavigation::showTopic(
 		params);
 }
 
+void SessionNavigation::showSecretChat(
+		not_null<History*> history,
+		MsgId itemId,
+		const SectionShow &params) {
+	auto memento = std::make_shared<HistoryView::SecretMemento>(
+		history,
+		itemId);
+	showSection(std::move(memento), params);
+}
+
 void SessionNavigation::showThread(
 		not_null<Data::Thread*> thread,
 		MsgId itemId,
 		const SectionShow &params) {
 	if (const auto topic = thread->asTopic()) {
 		showTopic(topic, itemId, params);
+	} else if (thread->peer()->isSecretChat()) {
+		showSecretChat(thread->asHistory(), itemId, params);
 	} else {
 		showPeerHistory(thread->asHistory(), params, itemId);
 	}

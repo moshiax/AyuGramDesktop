@@ -194,6 +194,10 @@ public:
 		not_null<Data::ForumTopic*> topic,
 		MsgId itemId = 0,
 		const SectionShow &params = SectionShow());
+	void showSecretChat(
+		not_null<History*> history,
+		MsgId itemId = 0,
+		const SectionShow &params = SectionShow());
 	void showThread(
 		not_null<Data::Thread*> thread,
 		MsgId itemId = 0,
