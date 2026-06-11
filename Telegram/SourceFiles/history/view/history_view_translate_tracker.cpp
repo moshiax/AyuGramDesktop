@@ -49,6 +49,9 @@ rpl::producer<bool> TranslateTracker::trackingLanguage() const {
 
 void TranslateTracker::setup() {
 	const auto peer = _history->peer;
+	if (peer->isSecretChat()) {
+		return;
+	}
 	peer->updateFull();
 
 	using namespace rpl::mappers;
