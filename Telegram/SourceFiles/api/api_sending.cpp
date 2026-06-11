@@ -195,6 +195,11 @@ void SendExistingDocument(
 		MessageToSend &&message,
 		not_null<DocumentData*> document,
 		std::optional<MsgId> localMessageId) {
+	const auto peer = message.action.history->peer;
+	if (const auto secret = peer->asSecretChat()) {
+		peer->session().secretChats().sendSticker(secret, document);
+		return;
+	}
 	const auto inputMedia = [=] {
 		return MTP_inputMediaDocument(
 			MTP_flags(0),
