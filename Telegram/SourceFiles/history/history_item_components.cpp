@@ -97,6 +97,14 @@ void HistoryMessageVia::create(
 	});
 }
 
+void HistoryMessageVia::create(const QString &botUsername) {
+	username = botUsername;
+	const auto name = '@' + username;
+	maxWidth = st::msgServiceNameFont->width(
+		tr::lng_inline_bot_via(tr::now, lt_inline_bot, name));
+	link = std::make_shared<MentionClickHandler>(name);
+}
+
 void HistoryMessageVia::resize(int32 availw) const {
 	if (availw < 0) {
 		text = QString();
@@ -105,7 +113,7 @@ void HistoryMessageVia::resize(int32 availw) const {
 		text = tr::lng_inline_bot_via(
 			tr::now,
 			lt_inline_bot,
-			'@' + bot->username());
+			'@' + (bot ? bot->username() : username));
 		if (availw < maxWidth) {
 			text = st::msgServiceNameFont->elided(text, availw);
 			width = st::msgServiceNameFont->width(text);

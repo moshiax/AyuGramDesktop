@@ -154,6 +154,7 @@ struct HistoryItem::CreateConfig {
 	ReplyFields reply;
 
 	UserId viaBotId = 0;
+	QString viaBotName;
 	UserId viaBusinessBotId = 0;
 	int viewsCount = -1;
 	int forwardsCount = -1;
@@ -3418,7 +3419,7 @@ void HistoryItem::createComponents(CreateConfig &&config) {
 		|| config.reply.storyId) {
 		mask |= HistoryMessageReply::Bit();
 	}
-	if (config.viaBotId) {
+	if (config.viaBotId || !config.viaBotName.isEmpty()) {
 		mask |= HistoryMessageVia::Bit();
 	}
 	if (config.viewsCount >= 0 || !config.replies.isNull) {
@@ -3476,7 +3477,11 @@ void HistoryItem::createComponents(CreateConfig &&config) {
 		reply->updateData(this);
 	}
 	if (const auto via = Get<HistoryMessageVia>()) {
-		via->create(&_history->owner(), config.viaBotId);
+		if (config.viaBotId) {
+			via->create(&_history->owner(), config.viaBotId);
+		} else {
+			via->create(config.viaBotName);
+		}
 	}
 	if (const auto views = Get<HistoryMessageViews>()) {
 		changeViewsCount(config.viewsCount);
@@ -3645,6 +3650,7 @@ void HistoryItem::createComponentsHelper(HistoryItemCommonFields &&fields) {
 	const auto &replyTo = fields.replyTo;
 	auto config = CreateConfig();
 	config.viaBotId = fields.viaBotId;
+	config.viaBotName = fields.viaBotName;
 	if (fields.flags & MessageFlag::HasReplyInfo) {
 		config.reply.messageId = replyTo.messageId.msg;
 		config.reply.storyId = replyTo.storyId.story;

@@ -99,6 +99,7 @@ struct HistoryItemCommonFields {
 	TimeId date = 0;
 	BusinessShortcutId shortcutId = 0;
 	UserId viaBotId = 0;
+	QString viaBotName;
 	QString postAuthor;
 	uint64 groupedId = 0;
 	HistoryMessageMarkupData markup;
