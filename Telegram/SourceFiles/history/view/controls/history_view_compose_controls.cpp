@@ -29,6 +29,18 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_changes.h"
 #include "data/data_drafts.h"
 #include "data/data_messages.h"
+#include "data/data_file_origin.h"
+#include "data/data_forum.h"
+#include "data/data_forum_topic.h"
+#include "data/data_group_call.h"
+#include "data/data_message_reactions.h"
+#include "data/data_peer_values.h"
+#include "data/data_photo.h"
+#include "data/data_photo_media.h"
+#include "data/data_poll.h"
+#include "data/data_premium_limits.h" // Data::PremiumLimits.
+#include "data/data_saved_sublist.h"
+#include "data/data_secret_chat.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "data/data_chat.h"
@@ -2679,9 +2691,14 @@ void ComposeControls::updateOuterGeometry(QRect rect) {
 
 void ComposeControls::updateMessagesTTLShown() {
 	const auto peer = _history ? _history->peer.get() : nullptr;
-	const auto shown = _features.ttlInfo
+	const auto secret = peer ? peer->asSecretChat() : nullptr;
+	const auto shown
+		= _features.ttlInfo
 		&& peer
-		&& (peer->messagesTTL() > 0);
+		&& (peer->messagesTTL() > 0
+			|| (secret
+				&& secret->state()
+					== SecretChatState::Ready));
 	if (!shown && _ttlInfo) {
 		_ttlInfo = nullptr;
 		updateControlsVisibility();
@@ -3094,6 +3111,8 @@ void ComposeControls::initWebpageProcess() {
 			_preview->checkNow(false);
 			updateStickersByEmoji();
 			updateFieldPlaceholder();
+			updateSendButtonType();
+			updateMessagesTTLShown();
 		}
 		if (flags & Data::PeerUpdate::Flag::Notifications) {
 			updateSilentBroadcast();
