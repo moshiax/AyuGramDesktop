@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "intro/intro_widget.h"
 #include "mtproto/mtproto_config.h"
+#include "secret_chats/secret_chats_instance.h"
 #include "ui/toast/toast.h"
 #include "ui/emoji_config.h"
 #include "chat_helpers/emoji_sets_manager.h"
@@ -521,8 +522,16 @@ void Controller::showLogoutConfirmation() {
 			close();
 		}
 	};
+	auto text = tr::lng_sure_logout();
+	if (account && account->sessionExists()) {
+		const auto warning = SecretChats::LogoutWarningText(
+			&account->session());
+		if (!warning.isEmpty()) {
+			text += u"\n\n"_q + warning;
+		}
+	}
 	show(Ui::MakeConfirmBox({
-		.text = tr::lng_sure_logout(),
+		.text = text,
 		.confirmed = callback,
 		.confirmText = tr::lng_settings_logout(),
 		.confirmStyle = &st::attentionBoxButton,
