@@ -1423,6 +1423,7 @@ bool DocumentData::canBeStreamed(HistoryItem *item) const {
 	static const auto &ExternalVideoPlayer = base::options::lookup<bool>(
 		Data::kOptionExternalVideoPlayer);
 	return hasRemoteLocation()
+		&& !isSecretFile()
 		&& supportsStreaming()
 		&& (!isVideoFile()
 			|| storyMedia()
@@ -1473,7 +1474,7 @@ auto DocumentData::createStreamingLoader(
 			return result;
 		}
 	}
-	return hasRemoteLocation()
+	return (hasRemoteLocation() && !isSecretFile())
 		? std::make_unique<Media::Streaming::LoaderMtproto>(
 			&session().downloader(),
 			StorageFileLocation(
