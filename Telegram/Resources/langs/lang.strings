@@ -5360,6 +5360,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_secret_chat_about2" = "Leave no trace on our servers";
 "lng_secret_chat_about3" = "Have a self-destruct timer";
 "lng_secret_chat_about4" = "Do not allow forwarding";
+"lng_secret_chat_ttl_title" = "Self-Destruct Timer";
+"lng_secret_chat_ttl_off" = "off";
 "lng_secret_chat_key_title" = "Encryption Key";
 "lng_secret_chat_key_about" = "This image and text were derived from the encryption key for this secret chat with {user}.";
 "lng_secret_chat_key_about_verify" = "If they look the same on {user}'s device, end-to-end encryption is guaranteed.";
