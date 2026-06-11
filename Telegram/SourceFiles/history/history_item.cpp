@@ -3359,7 +3359,7 @@ ItemPreview HistoryItem::toPreview(ToPreviewOptions options) const {
 	const auto sender = [&]() -> std::optional<QString> {
 		if (options.hideSender || isPost() || isEmpty()) {
 			return {};
-		} else if (!_history->peer->isUser()) {
+		} else if (!_history->peer->asOneOnOne()) {
 			if (const auto from = displayFrom()) {
 				return fromSender(from);
 			}
