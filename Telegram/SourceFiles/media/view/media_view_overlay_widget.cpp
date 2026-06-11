@@ -20,7 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/crash_reports.h"
 #include "core/sandbox.h"
 #include "core/shortcuts.h"
-#include "ui/widgets/dropdown_menu.h"
+#include "history/history_item.h"`r`n#include "secret_chats/secret_chats_instance.h"`r`n#include "ui/widgets/dropdown_menu.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/buttons.h"
 #include "ui/layers/layer_manager.h"
@@ -1377,10 +1377,24 @@ void OverlayWidget::updateControls() {
 		return dNow;
 	}();
 	_dateText = d.isValid() ? Ui::FormatDateTime(d) : QString();
-	if (_photo) {
-		_dateText += QString(", DC%1").arg(_photo->getDC());
-	} else if (_document) {
-		_dateText += QString(", DC%1").arg(_document->getDC());
+	const auto mediaDestroyAt = _message
+		? _message->mediaDestroyAt()
+		: TimeId();
+	const auto destroyAt = mediaDestroyAt
+		? mediaDestroyAt
+		: (_message ? _message->ttlDestroyAt() : TimeId());
+	if (destroyAt > 0) {
+		const auto left = std::max(
+			destroyAt - base::unixtime::now(),
+			TimeId(0));
+		const auto ttl = tr::lng_mediaview_ttl_in(
+			tr::now,
+			lt_time,
+			Ui::FormatTTLTiny(left));
+		_dateText += u" \u00B7 %1"_q.arg(ttl);
+		_ttlTimer.callOnce(crl::time(1000));
+	} else {
+		_ttlTimer.cancel();
 	}
 	if (!_fromName.isEmpty()) {
 		_fromNameLabel.setText(
@@ -5398,7 +5412,7 @@ void OverlayWidget::setContext(
 		_message = item->item;
 		_history = _message->history();
 		_peer = _history->peer;
-		_topicRootId = _peer->isForum() ? item->topicRootId : MsgId();
+#include "history/history_item.h"`r`n#include "secret_chats/secret_chats_instance.h"`r`n		_topicRootId = _peer->isForum() ? item->topicRootId : MsgId();
 		setStoriesPeer(nullptr);
 	} else if (const auto peer = std::get_if<not_null<PeerData*>>(&context)) {
 		_peer = *peer;
