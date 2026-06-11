@@ -2509,6 +2509,7 @@ void Session::checkTTLs() {
 		while (!_ttlMessages.empty() && _ttlMessages.begin()->first <= now) {
 			_ttlMessages.begin()->second.front()->destroy();
 		}
+		sendHistoryChangeNotifications();
 	}
 	scheduleNextTTLs();
 }
