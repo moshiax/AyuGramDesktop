@@ -816,6 +816,25 @@ void SetupSessionsList(
 
 	Ui::AddSkip(container);
 	Ui::AddDividerText(container, tr::lng_settings_sessions_about());
+
+	const auto authorizations = &controller->session().api().authorizations();
+	Ui::AddSkip(container);
+	auto acceptSecretChats = container->add(object_ptr<Button>(
+		container,
+		tr::lng_settings_accept_secret_chats(),
+		st::settingsButtonNoIcon));
+	acceptSecretChats->toggleOn(authorizations->secretChatsDisabledHereValue()
+		| rpl::map(!rpl::mappers::_1));
+	acceptSecretChats->toggledChanges(
+	) | rpl::filter([=](bool enabled) {
+		return enabled != !authorizations->secretChatsDisabledHere();
+	}) | rpl::start_with_next([=](bool enabled) {
+		authorizations->toggleSecretChatsDisabledHere(!enabled);
+	}, acceptSecretChats->lifetime());
+	Ui::AddSkip(container);
+	Ui::AddDividerText(
+		container,
+		tr::lng_settings_accept_secret_chats_about());
 }
 
 void SetupGlobalTTLList(
