@@ -3724,6 +3724,7 @@ void ApiWrap::sendMessage(MessageToSend &&message) {
 	const auto history = message.action.history;
 	const auto peer = history->peer;
 	if (const auto secret = peer->asSecretChat()) {
+		sendAction(message.action);
 		if (message.action.clearDraft) {
 			history->clearLocalDraft(MsgId());
 		}
