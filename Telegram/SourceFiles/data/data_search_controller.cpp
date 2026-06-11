@@ -62,7 +62,9 @@ std::optional<SearchRequest> PrepareSearchRequest(
 		}
 		return MTP_inputMessagesFilterEmpty();
 	}();
-	if (query.isEmpty() && filter.type() == mtpc_inputMessagesFilterEmpty) {
+	if (peer->isSecretChat()
+		|| (query.isEmpty()
+			&& filter.type() == mtpc_inputMessagesFilterEmpty)) {
 		return std::nullopt;
 	}
 

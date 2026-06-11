@@ -40,6 +40,9 @@ bool UnreadThings::trackReactions(Data::Thread *thread) const {
 }
 
 void UnreadThings::preloadEnough(Data::Thread *thread) {
+	if (thread && thread->peer()->isSecretChat()) {
+		return;
+	}
 	if (trackMentions(thread)) {
 		preloadEnoughMentions(thread);
 	}
