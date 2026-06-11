@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/send_files_box.h"
 
+#include "boxes/secret_chat_ttl_box.h"
 #include "lang/lang_keys.h"
 #include "storage/localstorage.h"
 #include "storage/storage_media_prepare.h"
@@ -38,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/grouped_layout.h"
 #include "ui/toast/toast.h"
 #include "ui/controls/emoji_button.h"
+#include "ui/text/format_values.h"
 #include "ui/painter.h"
 #include "lottie/lottie_single_player.h"
 #include "data/data_document.h"
@@ -590,7 +592,7 @@ void SendFilesBox::toggleSpoilers(bool enabled) {
 }
 
 void SendFilesBox::addMenuButton() {
-	if (!hasSendMenu() && !hasSpoilerMenu()) {
+	if (!hasSendMenu() && !hasSpoilerMenu() && !_toPeer->isSecretChat()) {
 		return;
 	}
 
@@ -650,10 +652,31 @@ void SendFilesBox::addMenuButton() {
 				},
 				&st::menuIconStickers);
 		}
+		if (_toPeer->isSecretChat()) {
+			_menu->addAction(
+				(_secretTtl
+					? tr::lng_secret_chat_send_ttl_set(
+						tr::now,
+						lt_duration,
+						Ui::FormatTTLTiny(_secretTtl))
+					: tr::lng_secret_chat_send_ttl(tr::now)),
+				[=] { editSecretTtl(); },
+				&st::menuIconTimer);
+		}
 		_menu->popup(QCursor::pos());
 		return true;
 	});
 
+}
+
+void SendFilesBox::editSecretTtl() {
+	_show->showBox(
+		Box(
+			SecretChatSendTtlBox,
+			_secretTtl,
+			crl::guard(
+				this,
+				[=](TimeId ttl) { _secretTtl = ttl; })));
 }
 
 void SendFilesBox::initSendWay() {
@@ -1504,6 +1527,9 @@ void SendFilesBox::send(
 			: TextWithTags();
 		if (!validateLength(caption.text)) {
 			return;
+		}
+		if (_secretTtl > 0) {
+			options.ttlSeconds = _secretTtl;
 		}
 		_confirmedCallback(
 			std::move(_list),

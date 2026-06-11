@@ -3411,6 +3411,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_mediaview_copy" = "Copy";
 "lng_mediaview_forward" = "Forward";
 "lng_mediaview_delete" = "Delete";
+"lng_secret_chat_send_ttl" = "Self-destruct timer";
+"lng_secret_chat_send_ttl_set" = "Self-destruct: {duration}";
 "lng_mediaview_save_to_profile" = "Save to Profile";
 "lng_mediaview_archive_story" = "Archive Story";
 "lng_mediaview_photos_all" = "View all photos";

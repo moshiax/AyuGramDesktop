@@ -184,6 +184,7 @@ private:
 		Ui::SendFilesWay way,
 		bool silent = false) const;
 	void addMenuButton();
+	void editSecretTtl();
 	void applyBlockChanges();
 	void toggleSpoilers(bool enabled);
 
@@ -243,6 +244,7 @@ private:
 	SendFilesCheck _check;
 	SendFilesConfirmed _confirmedCallback;
 	Fn<void()> _cancelledCallback;
+	TimeId _secretTtl = 0;
 	bool _confirmed = false;
 
 	object_ptr<Ui::InputField> _caption = { nullptr };
