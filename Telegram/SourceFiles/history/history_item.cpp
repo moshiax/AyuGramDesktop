@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "mainwidget.h"
 #include "calls/calls_instance.h" // Core::App().calls().joinGroupCall.
+#include "data/data_secret_chat.h"
 #include "history/view/history_view_item_preview.h"
 #include "history/view/history_view_message.h"
 #include "history/view/history_view_service_message.h"
@@ -20,6 +21,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "iv/iv_data.h"
 #include "mtproto/mtproto_config.h"
+#include "secret_chats/secret_chats_chat.h"
+#include "secret_chats/secret_chats_instance.h"
 #include "ui/text/format_values.h"
 #include "ui/text/text_isolated_emoji.h"
 #include "ui/text/text_utilities.h"
@@ -2220,7 +2223,17 @@ bool HistoryItem::forbidsSaving() const {
 	} else if (const auto invoice = _media ? _media->invoice() : nullptr) {
 		return (invoice->extendedMedia != nullptr);
 	}
-	return false;
+	return isSecretCoveredMedia();
+}
+
+bool HistoryItem::isSecretCoveredMedia() const {
+	const auto secret = _history->peer->asSecretChat();
+	if (!secret || !_media) {
+		return false;
+	}
+	const auto chat = _history->session().secretChats().chatByRawId(
+		secret->rawId());
+	return chat && chat->mediaCovered(id);
 }
 
 bool HistoryItem::canDelete() const {

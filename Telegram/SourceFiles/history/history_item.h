@@ -410,6 +410,7 @@ public:
 	[[nodiscard]] bool canStopPoll() const;
 	[[nodiscard]] bool forbidsForward() const;
 	[[nodiscard]] bool forbidsSaving() const;
+	[[nodiscard]] bool isSecretCoveredMedia() const;
 	[[nodiscard]] bool allowsSendNow() const;
 	[[nodiscard]] bool allowsForward() const;
 	[[nodiscard]] bool allowsEdit(TimeId now) const;
