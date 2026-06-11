@@ -200,7 +200,10 @@ void SendExistingDocument(
 		peer->session().secretChats().sendExistingDocument(
 			secret,
 			document,
-			message.textWithTags);
+			message.textWithTags,
+			(message.action.replyTo.messageId.peer == peer->id
+				? message.action.replyTo.messageId.msg
+				: MsgId()));
 		return;
 	}
 	const auto inputMedia = [=] {
