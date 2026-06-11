@@ -24,6 +24,7 @@ struct ComposeFeatures {
 	bool autocompleteMentions = true;
 	bool autocompleteCommands = true;
 	bool commonTabbedPanel = true;
+	bool webpagePreview = true;
 };
 
 } // namespace ChatHelpers
