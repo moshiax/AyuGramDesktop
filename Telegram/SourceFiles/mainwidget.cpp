@@ -52,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/media/history_view_media.h"
 #include "history/view/history_view_service_message.h"
 #include "history/view/history_view_sublist_section.h"
+#include "history/view/history_view_secret_section.h"
 #include "lang/lang_keys.h"
 #include "lang/lang_cloud_manager.h"
 #include "inline_bots/inline_bot_layout_item.h"
@@ -722,7 +723,9 @@ void MainWidget::hideSingleUseKeyboard(FullMsgId replyToId) {
 }
 
 void MainWidget::searchMessages(const QString &query, Dialogs::Key inChat, UserData *from) {
-	if (controller()->isPrimary()) {
+	const auto secretChat = inChat.history()
+		&& inChat.history()->peer->isSecretChat();
+	if (controller()->isPrimary() && !secretChat) {
 		_dialogs->searchMessages(query, inChat, from);
 		if (isOneColumn()) {
 			_controller->clearSectionStack();
@@ -733,6 +736,10 @@ void MainWidget::searchMessages(const QString &query, Dialogs::Key inChat, UserD
 		if (const auto sublist = inChat.sublist()) {
 			controller()->showSection(
 				std::make_shared<HistoryView::SublistMemento>(sublist));
+		} else if (secretChat) {
+			controller()->showSection(
+				std::make_shared<HistoryView::SecretMemento>(
+					inChat.history()));
 		} else if (!Data::SearchTagsFromQuery(query).empty()) {
 			inChat = controller()->session().data().history(
 				controller()->session().user());
