@@ -590,14 +590,16 @@ void Filler::addInfo() {
 		? tr::lng_context_view_topic(tr::now)
 		: (_peer->isChat() || _peer->isMegagroup())
 		? tr::lng_context_view_group(tr::now)
-		: _peer->isUser()
+		: (_peer->isUser() || _peer->isSecretChat())
 		? tr::lng_context_view_profile(tr::now)
 		: tr::lng_context_view_channel(tr::now);
 	_addAction(text, [=] {
 		if (const auto strong = weak.get()) {
 			controller->showPeerInfo(strong);
 		}
-	}, _peer->isUser() ? &st::menuIconProfile : &st::menuIconInfo);
+	}, (_peer->isUser() || _peer->isSecretChat())
+		? &st::menuIconProfile
+		: &st::menuIconInfo);
 }
 
 void Filler::addStoryArchive() {
