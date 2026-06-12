@@ -2133,7 +2133,10 @@ bool Message::hasFromPhoto() const {
 				return !hasOutLayout();
 			}
 		}
-		return !item->out() && !item->history()->peer->isUser();
+		if (item->isGuestChatBotMessage()) {
+			return true;
+		}
+		return !item->out() && !item->history()->peer->asOneOnOne();
 	} break;
 	case Context::ContactPreview:
 	case Context::ShortcutMessages:
