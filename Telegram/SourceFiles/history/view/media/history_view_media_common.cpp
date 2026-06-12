@@ -22,7 +22,23 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/streaming/media_streaming_utility.h"
 #include "styles/style_chat.h"
 
+#include <QSvgRenderer>
+
 namespace HistoryView {
+
+void PaintTtlFireIcon(QPainter &p, QRect inner) {
+	const auto ratio = style::DevicePixelRatio();
+	static auto cache = QImage();
+	if (cache.size() != inner.size() * ratio) {
+		cache = QImage(inner.size() * ratio, QImage::Format_ARGB32_Premultiplied);
+		cache.setDevicePixelRatio(ratio);
+		cache.fill(Qt::transparent);
+		auto q = QPainter(&cache);
+		auto svg = QSvgRenderer(u":/gui/ttl/video_message_icon.svg"_q);
+		svg.render(&q, QRect(QPoint(), inner.size()) - Margins(inner.width() / 4));
+	}
+	p.drawImage(inner.topLeft(), cache);
+}
 
 void PaintInterpolatedIcon(
 		QPainter &p,

@@ -144,6 +144,7 @@ Gif::Gif(
 , _spoiler((spoiler || IsHiddenRoundMessage(_parent))
 	? std::make_unique<MediaSpoiler>()
 	: nullptr)
+, _secretCover(realParent->isSecretCoveredMedia())
 , _downloadSize(Ui::FormatSizeText(_data->size)) {
 	if (_data->isVideoMessage() && _parent->data()->media()->ttlSeconds()) {
 		if (_spoiler) {
@@ -676,7 +677,10 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
 			}
 			return &sti->historyFileThumbDownload;
 		}();
-		if (icon) {
+		if (_secretCover && _spoiler && !_spoiler->revealed
+			&& !radial && !_data->loading()) {
+			PaintTtlFireIcon(p, inner);
+		} else if (icon) {
 			icon->paintInCenter(p, inner);
 		}
 		p.setOpacity(radialRevealed);

@@ -78,7 +78,8 @@ Photo::Photo(
 	? realParent->media()->storyId()
 	: FullStoryId())
 , _caption(st::minPhotoSize - st::msgPadding.left() - st::msgPadding.right())
-, _spoiler(spoiler ? std::make_unique<MediaSpoiler>() : nullptr) {
+, _spoiler(spoiler ? std::make_unique<MediaSpoiler>() : nullptr)
+, _secretCover(realParent->isSecretCoveredMedia()) {
 	_caption = createCaption(realParent);
 	create(realParent->fullId());
 }
@@ -368,7 +369,8 @@ void Photo::draw(Painter &p, const PaintContext &context) const {
 	}
 
 	const auto showEnlarge = loaded && _showEnlarge;
-	const auto paintInCenter = (radial || (!loaded && !_data->loading()));
+	const auto secretCovered = _secretCover && _spoiler && !_spoiler->revealed;
+	const auto paintInCenter = (radial || (!loaded && !_data->loading()) || secretCovered);
 	if (paintInCenter || showEnlarge) {
 		p.setPen(Qt::NoPen);
 		if (context.selected()) {
@@ -399,10 +401,14 @@ void Photo::draw(Painter &p, const PaintContext &context) const {
 		}
 
 		p.setOpacity(radialOpacity);
-		const auto &icon = (radial || _data->loading())
-			? sti->historyFileThumbCancel
-			: sti->historyFileThumbDownload;
-		icon.paintInCenter(p, inner);
+		if (secretCovered && !radial && !_data->loading()) {
+			PaintTtlFireIcon(p, inner);
+		} else {
+			const auto &icon = (radial || _data->loading())
+				? sti->historyFileThumbCancel
+				: sti->historyFileThumbDownload;
+			icon.paintInCenter(p, inner);
+		}
 		p.setOpacity(1);
 		if (radial) {
 			QRect rinner(inner.marginsRemoved(QMargins(st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine, st::msgFileRadialLine)));

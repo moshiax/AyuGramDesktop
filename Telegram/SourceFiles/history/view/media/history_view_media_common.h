@@ -33,6 +33,7 @@ void PaintInterpolatedIcon(
 	const style::icon &b,
 	float64 b_ratio,
 	QRect rect);
+void PaintTtlFireIcon(QPainter &p, QRect inner);
 
 [[nodiscard]] std::unique_ptr<Media> CreateAttach(
 	not_null<Element*> parent,
