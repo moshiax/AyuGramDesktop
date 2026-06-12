@@ -3109,8 +3109,16 @@ void Account::removeSecretChatTombstone(int32 rawId) {
 	if (_secretChatsTombstones.remove(rawId)) {
 		writeSecretChatsIndex();
 	}
-}bool Account::encrypt(
-		const void *src,
+}
+
+void Account::setSecretChatsDhVerified(const QByteArray &hash) {
+	if (_secretChatsDhVerified != hash) {
+		_secretChatsDhVerified = hash;
+		writeSecretChatsIndex();
+	}
+}
+
+bool Account::encrypt(		const void *src,
 		void *dst,
 		uint32 len,
 		const void *key128) const {
