@@ -177,6 +177,13 @@ public:
 	[[nodiscard]] QByteArray readSecretChatHistory(SecretChatId id) const;
 	void removeSecretChat(SecretChatId id);
 
+	[[nodiscard]] auto secretChatTombstones() const
+		-> const base::flat_map<int32, bool> & {
+		return _secretChatsTombstones;
+	}
+	void addSecretChatTombstone(int32 rawId, bool deleteHistory);
+	void removeSecretChatTombstone(int32 rawId);
+
 	[[nodiscard]] bool encrypt(
 		const void *src,
 		void *dst,
@@ -278,6 +285,7 @@ private:
 	base::flat_map<
 		not_null<History*>,
 		base::flat_map<Data::DraftKey, MessageDraftSource>> _draftSources;
+	base::flat_map<int32, bool> _secretChatsTombstones;
 
 	QMultiMap<MediaKey, Core::FileLocation> _fileLocations;
 	QMap<QString, QPair<MediaKey, Core::FileLocation>> _fileLocationPairs;

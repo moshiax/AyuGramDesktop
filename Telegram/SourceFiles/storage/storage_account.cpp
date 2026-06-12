@@ -3100,7 +3100,16 @@ void Account::removeSecretChat(SecretChatId id) {
 	writeSecretChatsIndex();
 }
 
-bool Account::encrypt(
+void Account::addSecretChatTombstone(int32 rawId, bool deleteHistory) {
+	_secretChatsTombstones[rawId] = deleteHistory;
+	writeSecretChatsIndex();
+}
+
+void Account::removeSecretChatTombstone(int32 rawId) {
+	if (_secretChatsTombstones.remove(rawId)) {
+		writeSecretChatsIndex();
+	}
+}bool Account::encrypt(
 		const void *src,
 		void *dst,
 		uint32 len,
