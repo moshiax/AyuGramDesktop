@@ -20,7 +20,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/crash_reports.h"
 #include "core/sandbox.h"
 #include "core/shortcuts.h"
-#include "history/history_item.h"`r`n#include "secret_chats/secret_chats_instance.h"`r`n#include "ui/widgets/dropdown_menu.h"
+#include "history/history_item.h"
+#include "secret_chats/secret_chats_instance.h"
+#include "ui/widgets/dropdown_menu.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/buttons.h"
 #include "ui/layers/layer_manager.h"
@@ -28,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/platform/ui_platform_window_title.h"
 #include "ui/toast/toast.h"
 #include "ui/text/format_values.h"
+#include "ui/arc_angles.h"
 #include "ui/item_text_options.h"
 #include "ui/painter.h"
 #include "ui/power_saving.h"
@@ -995,6 +998,7 @@ void OverlayWidget::updateControlsGeometry() {
 	update();
 }
 
+#include "ui/arc_angles.h"
 void OverlayWidget::updateNavigationControlsGeometry() {
 	_minUsedTop = topNotchSkip();
 	_maxUsedHeight = height() - _minUsedTop;
@@ -5412,7 +5416,9 @@ void OverlayWidget::setContext(
 		_message = item->item;
 		_history = _message->history();
 		_peer = _history->peer;
-#include "history/history_item.h"`r`n#include "secret_chats/secret_chats_instance.h"`r`n		_topicRootId = _peer->isForum() ? item->topicRootId : MsgId();
+#include "history/history_item.h"
+#include "secret_chats/secret_chats_instance.h"
+		_topicRootId = _peer->isForum() ? item->topicRootId : MsgId();
 		setStoriesPeer(nullptr);
 	} else if (const auto peer = std::get_if<not_null<PeerData*>>(&context)) {
 		_peer = *peer;
