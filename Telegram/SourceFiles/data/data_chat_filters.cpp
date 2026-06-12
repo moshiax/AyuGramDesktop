@@ -183,13 +183,17 @@ MTPDialogFilter ChatFilter::tl(FilterId replaceId) const {
 	auto pinned = QVector<MTPInputPeer>();
 	pinned.reserve(_pinned.size());
 	for (const auto &history : _pinned) {
-		pinned.push_back(history->peer->input);
+if (!history->peer->isSecretChat()) {
+`t`t`t pinned.push_back(history->peer->input);
+`t`t}
 		always.remove(history);
 	}
 	auto include = QVector<MTPInputPeer>();
 	include.reserve(always.size());
 	for (const auto &history : always) {
-		include.push_back(history->peer->input);
+if (!history->peer->isSecretChat()) {
+`t`t`t include.push_back(history->peer->input);
+`t`t}
 	}
 	if (_flags & Flag::Chatlist) {
 		using TLFlag = MTPDdialogFilterChatlist::Flag;
@@ -218,7 +222,9 @@ MTPDialogFilter ChatFilter::tl(FilterId replaceId) const {
 	auto never = QVector<MTPInputPeer>();
 	never.reserve(_never.size());
 	for (const auto &history : _never) {
-		never.push_back(history->peer->input);
+if (!history->peer->isSecretChat()) {
+`t`t`t never.push_back(history->peer->input);
+`t`t}
 	}
 	return MTP_dialogFilter(
 		MTP_flags(flags),
