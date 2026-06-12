@@ -729,7 +729,8 @@ void Filler::addDeleteChat() {
 		return;
 	}
 	_addAction({
-		.text = (_peer->isUser()
+		.text = ((_peer->isUser()
+			|| _peer->isSecretChat())
 			? tr::lng_profile_delete_conversation(tr::now)
 			: tr::lng_profile_clear_and_exit(tr::now)),
 		.handler = DeleteAndLeaveHandler(_controller, _peer),
