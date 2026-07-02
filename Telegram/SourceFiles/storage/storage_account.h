@@ -179,6 +179,11 @@ public:
 		const details::SecretChatLogOp &op);
 	[[nodiscard]] std::vector<QByteArray> readSecretChatHistory(
 		SecretChatId id);
+	void writeSecretChatOutbox(
+		SecretChatId id,
+		const details::SecretChatLogOp &op);
+	[[nodiscard]] std::vector<QByteArray> readSecretChatOutbox(
+		SecretChatId id);
 	void removeSecretChat(SecretChatId id);
 
 	[[nodiscard]] auto secretChatTombstones() const
@@ -297,8 +302,12 @@ private:
 	struct SecretChatKeys {
 		FileKey state = 0;
 		FileKey historyLog = 0;
+		FileKey outboxLog = 0;
 	};
 	[[nodiscard]] not_null<details::SecretChatLog*> secretChatLog(
+		SecretChatId id,
+		SecretChatKeys &keys);
+	[[nodiscard]] not_null<details::SecretChatLog*> secretChatOutboxLog(
 		SecretChatId id,
 		SecretChatKeys &keys);
 
@@ -306,6 +315,10 @@ private:
 	base::flat_map<
 		SecretChatId,
 		std::unique_ptr<details::SecretChatLog>> _secretChatLogs;
+	base::flat_map<
+		SecretChatId,
+		std::unique_ptr<
+			details::SecretChatLog>> _secretChatOutboxLogs;
 	base::flat_map<int32, bool> _secretChatsTombstones;
 	QByteArray _secretChatsDhVerified;
 
