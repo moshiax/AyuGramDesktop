@@ -1488,6 +1488,8 @@ PRIVATE
     settings/settings_websites.h
     storage/details/storage_file_utilities.cpp
     storage/details/storage_file_utilities.h
+    storage/details/storage_secret_chat_log.cpp
+    storage/details/storage_secret_chat_log.h
     storage/details/storage_settings_scheme.cpp
     storage/details/storage_settings_scheme.h
     storage/download_manager_mtproto.cpp
