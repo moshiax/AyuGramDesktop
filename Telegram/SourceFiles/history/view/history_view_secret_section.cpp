@@ -59,10 +59,24 @@ namespace HistoryView {
 namespace {
 
 [[nodiscard]] Data::MessagesSlice BuildLocalSlice(
+		not_null<SecretChatData*> secret,
 		not_null<History*> history,
 		Data::MessagePosition aroundId,
 		int limitBefore,
 		int limitAfter) {
+	auto aroundMsg = MsgId(1);
+	if (aroundId == Data::MaxMessagePosition
+		|| aroundId == Data::UnreadMessagePosition) {
+		aroundMsg = MsgId(0x7FFFFFFFFFFFFFFF);
+	} else if (aroundId != Data::MinMessagePosition) {
+		aroundMsg = aroundId.fullId.msg;
+	}
+	const auto window = history->owner().session().secretChats()
+		.materializeAround(
+		secret,
+		aroundMsg,
+		limitBefore,
+		limitAfter);
 	auto ids = std::vector<FullMsgId>();
 	for (const auto &block : history->blocks) {
 		for (const auto &view : block->messages) {
@@ -70,6 +84,7 @@ namespace {
 		}
 	}
 	const auto count = int(ids.size());
+	const auto outside = window.fullCount - count;
 	const auto resolveAroundIndex = [&] {
 		if (!count) {
 			return 0;
@@ -92,9 +107,9 @@ namespace {
 	const auto till = std::min(aroundIndex + limitAfter + 1, count);
 
 	auto result = Data::MessagesSlice();
-	result.fullCount = count;
-	result.skippedBefore = from;
-	result.skippedAfter = count - till;
+	result.fullCount = window.fullCount;
+	result.skippedBefore = outside + from;
+	result.skippedAfter = outside + (count - till);
 	result.ids.assign(begin(ids) + from, begin(ids) + till);
 	if (count) {
 		result.nearestToAround = ids[aroundIndex];
@@ -141,9 +156,6 @@ SecretWidget::SecretWidget(
 	_scroll.get(),
 	controller->chatStyle(),
 	static_cast<HistoryView::CornerButtonsDelegate*>(this)) {
-	if (const auto secret = _peer->asSecretChat()) {
-		session().secretChats().ensureFullyMaterialized(secret);
-	}
 
 	controller->chatStyle()->paletteChanged(
 	) | rpl::on_next([=] { _scroll->updateBars(); }, _scroll->lifetime());
@@ -975,6 +987,7 @@ rpl::producer<Data::MessagesSlice> SecretWidget::listSource(
 		int limitBefore,
 		int limitAfter) {
 	const auto history = _history;
+	const auto secret = _peer->asSecretChat();
 	auto refreshes = rpl::merge(
 		session().data().newItemAdded() | rpl::filter([=](
 				not_null<HistoryItem*> item) {
@@ -986,9 +999,9 @@ rpl::producer<Data::MessagesSlice> SecretWidget::listSource(
 		}) | rpl::to_empty);
 	return rpl::single(rpl::empty) | rpl::then(
 		std::move(refreshes)
-	) | rpl::map(
-		[=] {
+	) | rpl::map([=] {
 		return BuildLocalSlice(
+			secret,
 			history,
 			aroundId,
 			limitBefore,
