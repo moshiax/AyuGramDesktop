@@ -3088,6 +3088,16 @@ not_null<details::SecretChatLog*> Account::secretChatOutboxLog(
 	return log.get();
 }
 
+void Account::writeSecretChatHistoryBatch(
+		SecretChatId id,
+		const std::vector<details::SecretChatLogOp> &ops) {
+	const auto i = _secretChatsMap.find(id);
+	if (i == _secretChatsMap.cend()) {
+		return;
+	}
+	secretChatLog(id, i->second)->write(ops);
+}
+
 void Account::writeSecretChatHistory(
 		SecretChatId id,
 		const details::SecretChatLogOp &op) {
