@@ -242,6 +242,7 @@ base::flat_set<QString> Account::collectGoodNames() const {
 				const auto name = ToFilePart(key);
 				result.emplace(name);
 				result.emplace(name + 'c');
+				result.emplace(name + 'a');
 			}
 		};
 		pushLog(keys.historyLog);
