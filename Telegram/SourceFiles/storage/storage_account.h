@@ -13,6 +13,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/stickers/data_stickers_set.h"
 #include "data/data_drafts.h"
 #include "data/data_peer_id.h"
+#include "storage/details/storage_secret_chat_master.h"
+#include "webview/webview_common.h"
 
 class History;
 
@@ -45,6 +47,7 @@ struct ReadSettingsContext;
 struct FileReadDescriptor;
 struct SecretChatLogOp;
 class SecretChatLog;
+class SecretChatMasterKey;
 } // namespace details
 
 class EncryptionKey;
@@ -168,6 +171,14 @@ public:
 	[[nodiscard]] bool isBotTrustedOpenWebView(PeerId botId);
 
 	[[nodiscard]] std::vector<SecretChatId> secretChatsIds() const;
+
+	enum class SecretChatsProtection {
+		NotReady,
+		OsKeystore,
+		FileFallback,
+		Locked,
+	};
+	[[nodiscard]] SecretChatsProtection secretChatsProtection();
 	[[nodiscard]] int32 secretChatsQts() const {
 		return _secretChatsQts;
 	}
@@ -307,14 +318,17 @@ private:
 		FileKey historyLog = 0;
 		FileKey outboxLog = 0;
 	};
-	[[nodiscard]] not_null<details::SecretChatLog*> secretChatLog(
+	[[nodiscard]] details::SecretChatLog *secretChatLog(
 		SecretChatId id,
 		SecretChatKeys &keys);
-	[[nodiscard]] not_null<details::SecretChatLog*> secretChatOutboxLog(
+	[[nodiscard]] details::SecretChatLog *secretChatOutboxLog(
 		SecretChatId id,
 		SecretChatKeys &keys);
 
 	base::flat_map<SecretChatId, SecretChatKeys> _secretChatsMap;
+	std::unique_ptr<details::SecretChatMasterKey> _secretChatMaster;
+	bool _secretChatMasterTried = false;
+	bool ensureSecretChatMaster();
 	base::flat_map<
 		SecretChatId,
 		std::unique_ptr<details::SecretChatLog>> _secretChatLogs;
