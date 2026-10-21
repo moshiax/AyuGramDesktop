@@ -243,6 +243,7 @@ base::flat_set<QString> Account::collectGoodNames() const {
 				result.emplace(name);
 				result.emplace(name + 'c');
 				result.emplace(name + 'a');
+				result.emplace(name + 'j');
 			}
 		};
 		pushLog(keys.historyLog);
