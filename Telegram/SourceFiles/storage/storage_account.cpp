@@ -3279,6 +3279,8 @@ void Account::removeSecretChat(SecretChatId id) {
 	}
 	if (i->second.keysFile) {
 		ClearKey(i->second.keysFile, _basePath);
+		QFile::remove(
+			_basePath + ToFilePart(i->second.keysFile) + 't');
 	}
 	_secretChatKeysWritten.erase(id);
 	_secretChatsMap.erase(i);
