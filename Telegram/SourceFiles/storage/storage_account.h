@@ -302,7 +302,7 @@ private:
 
 	void readTrustedBots();
 	void writeTrustedBots();
-	void readSecretChats();
+	bool readSecretChats();
 	void writeSecretChatsIndex();
 
 	std::optional<RecentHashtagPack> saveRecentHashtags(
