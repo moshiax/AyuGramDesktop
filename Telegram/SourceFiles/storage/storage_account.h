@@ -185,6 +185,12 @@ public:
 	void writeSecretChatsQts(int32 qts);
 	void writeSecretChatState(SecretChatId id, const QByteArray &serialized);
 	[[nodiscard]] QByteArray readSecretChatState(SecretChatId id) const;
+
+	void writeSecretChatKeys(
+		SecretChatId id,
+		const QByteArray &serialized);
+	[[nodiscard]] QByteArray readSecretChatKeys(SecretChatId id);
+
 	void writeSecretChatHistoryBatch(
 		SecretChatId id,
 		const std::vector<Storage::details::SecretChatLogOp> &ops);
@@ -317,7 +323,9 @@ private:
 		FileKey state = 0;
 		FileKey historyLog = 0;
 		FileKey outboxLog = 0;
+		FileKey keysFile = 0;
 	};
+	[[nodiscard]] SecretChatKeys &ensureSecretChatEntry(SecretChatId id);
 	[[nodiscard]] details::SecretChatLog *secretChatLog(
 		SecretChatId id,
 		SecretChatKeys &keys);
@@ -326,6 +334,7 @@ private:
 		SecretChatKeys &keys);
 
 	base::flat_map<SecretChatId, SecretChatKeys> _secretChatsMap;
+	base::flat_map<SecretChatId, QByteArray> _secretChatKeysWritten;
 	std::unique_ptr<details::SecretChatMasterKey> _secretChatMaster;
 	bool _secretChatMasterTried = false;
 	bool ensureSecretChatMaster();

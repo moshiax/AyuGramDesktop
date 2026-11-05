@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/storage_clear_legacy.h"
 #include "storage/cache/storage_cache_types.h"
 #include "storage/details/storage_file_utilities.h"
+#include "storage/details/storage_secret_chat_keys.h"
 #include "storage/details/storage_secret_chat_log.h"
 #include "storage/details/storage_secret_chat_master.h"
 #include "storage/details/storage_settings_scheme.h"
@@ -250,9 +251,12 @@ base::flat_set<QString> Account::collectGoodNames() const {
 				result.emplace(name + 'j');
 			}
 		};
-		pushLog(keys.historyLog);
-		pushLog(keys.outboxLog);
-	}	}
+			pushLog(keys.historyLog);
+			pushLog(keys.outboxLog);
+			if (keys.keysFile) {
+				result.emplace(ToFilePart(keys.keysFile));
+			}
+		}
 	push(_secretChatsIndexKey);
 	for (const auto &value : keys) {
 		push(value);
@@ -654,7 +658,7 @@ void Account::reset() {
 	_draftsMap.clear();
 	_draftCursorsMap.clear();
 	_draftsNotReadMap.clear();
-	_locationsKey = _trustedBotsKey = 0;
+_locationsKey = _trustedBotsKey = 0;
 	_recentStickersKeyOld = 0;
 	_installedStickersKey = 0;
 	_featuredStickersKey = 0;
@@ -3058,6 +3062,62 @@ void Account::writeSecretChatsQts(int32 qts) {
 	writeSecretChatsIndex();
 }
 
+Account::SecretChatKeys &Account::ensureSecretChatEntry(SecretChatId id) {
+	auto i = _secretChatsMap.find(id);
+	if (i == _secretChatsMap.cend()) {
+		i = _secretChatsMap.emplace(
+			id,
+			SecretChatKeys{ .state = GenerateKey(
+				_basePath) }).first;
+		writeSecretChatsIndex();
+	}
+	return i->second;
+}
+
+void Account::writeSecretChatKeys(
+		SecretChatId id,
+		const QByteArray &serialized) {
+	if (!ensureSecretChatMaster()) {
+		return;
+	}
+	auto &keys = ensureSecretChatEntry(id);
+	if (!keys.keysFile) {
+		keys.keysFile = GenerateKey(_basePath);
+		writeSecretChatsIndex();
+	}
+	const auto i = _secretChatKeysWritten.find(id);
+	if (i != _secretChatKeysWritten.cend() && i->second == serialized) {
+		return;
+	}
+	auto file = details::SecretChatKeysFile(
+		_basePath + ToFilePart(keys.keysFile),
+		*_secretChatMaster,
+		id.bare);
+	if (!file.write(serialized)) {
+		return;
+	}
+	_secretChatKeysWritten[id] = serialized;
+}
+
+QByteArray Account::readSecretChatKeys(SecretChatId id) {
+	const auto i = _secretChatsMap.find(id);
+	if (i == _secretChatsMap.cend()
+		|| !i->second.keysFile
+		|| !ensureSecretChatMaster()) {
+		return {};
+	}
+	auto file = details::SecretChatKeysFile(
+		_basePath + ToFilePart(i->second.keysFile),
+		*_secretChatMaster,
+		id.bare);
+	auto result = file.read();
+	if (!result) {
+		return {};
+	}
+	_secretChatKeysWritten[id] = *result;
+	return *result;
+}
+
 bool Account::ensureSecretChatMaster() {
 	if (!_secretChatMasterTried) {
 		_secretChatMasterTried = true;
@@ -3207,6 +3267,10 @@ void Account::removeSecretChat(SecretChatId id) {
 	if (i->second.outboxLog) {
 		ClearKey(i->second.outboxLog, _basePath);
 	}
+	if (i->second.keysFile) {
+		ClearKey(i->second.keysFile, _basePath);
+	}
+	_secretChatKeysWritten.erase(id);
 	_secretChatsMap.erase(i);
 	writeSecretChatsIndex();
 }
