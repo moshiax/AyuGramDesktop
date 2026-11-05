@@ -24,8 +24,10 @@ constexpr auto kVersion = qint32(1);
 constexpr auto kKeySize = 32;
 constexpr auto kMacSize = 32;
 constexpr auto kIvSize = 16;
-constexpr auto kHeaderSize = int64(4 + 4 + 8); // magic + version + chat id
-constexpr auto kMaxKeyFileSize = int64(1024) * 1024;
+constexpr auto kHeaderSize = int64(4 + 4); // magic + version
+constexpr auto kMaxKeyFileSize = int64(8) * 1024 * 1024;
+constexpr auto kKeysPayloadVersion = qint32(1);
+constexpr auto kKeysPayloadMagicSize = 4;
 
 [[nodiscard]] bytes::const_span ConstSpan(const QByteArray &value) {
 	return bytes::const_span(
@@ -51,6 +53,57 @@ constexpr auto kMaxKeyFileSize = int64(1024) * 1024;
 }
 
 } // namespace
+
+QByteArray FrameSecretChatKeysPayload(
+		quint64 generation,
+		const QByteArray &snapshot,
+		quint64 mediaCache,
+		const QByteArray &keys) {
+	auto body = QByteArray();
+	{
+		auto buffer = QBuffer(&body);
+		buffer.open(QIODevice::WriteOnly);
+		auto stream = QDataStream(&buffer);
+		stream.setVersion(QDataStream::Qt_5_1);
+		stream
+			<< kKeysPayloadVersion
+			<< quint64(generation)
+			<< snapshot
+			<< quint64(mediaCache)
+			<< keys;
+	}
+	auto result = QByteArray("TSCF", kKeysPayloadMagicSize);
+	result.append(body);
+	return result;
+}
+
+bool ParseSecretChatKeysPayload(
+		const QByteArray &data,
+		SecretChatKeysPayload &result) {
+	if (!data.startsWith(QByteArray("TSCF", kKeysPayloadMagicSize))
+		|| data.size() <= kKeysPayloadMagicSize) {
+		return false;
+	}
+	auto version = qint32();
+	auto generation = quint64();
+	auto snapshot = QByteArray();
+	auto mediaCache = quint64();
+	auto keys = QByteArray();
+	const auto body = data.mid(kKeysPayloadMagicSize);
+	auto stream = QDataStream(body);
+	stream.setVersion(QDataStream::Qt_5_1);
+	stream >> version >> generation >> snapshot >> mediaCache >> keys;
+	if (stream.status() != QDataStream::Ok
+		|| version != kKeysPayloadVersion
+		|| keys.isEmpty()) {
+		return false;
+	}
+	result.generation = generation;
+	result.snapshot = std::move(snapshot);
+	result.mediaCache = mediaCache;
+	result.keys = std::move(keys);
+	return true;
+}
 
 SecretChatKeysFile::SecretChatKeysFile(
 	const QString &path,
@@ -107,24 +160,12 @@ FileReadResult SecretChatKeysFile::read() const {
 	}
 	auto version = qint32();
 	memcpy(&version, data.constData() + 4, sizeof(version));
-	auto chatId = quint64();
-	memcpy(&chatId, data.constData() + 8, sizeof(chatId));
-	if (version != kVersion || chatId != _chatId) {
-		LOG(("SecretChats Error: key file of chat %1 belongs to "
-			"another "
-			"chat or format (%2/%3)."
-			).arg(
-				qint64(_chatId)
-			).arg(
-				version
-			).arg(qint64(chatId)));
+	if (version != kVersion) {
+		LOG(("SecretChats Error: key file of chat %1 has an unknown "
+			"format %2.").arg(qint64(_chatId)).arg(version));
 		return FileReadResult{ .status = FileReadStatus::Damaged };
 	}
-	const auto sealedSize
-		= data.size()
-		- kHeaderSize
-		- kIvSize
-		- kMacSize;
+	const auto sealedSize = data.size() - kHeaderSize - kIvSize - kMacSize;
 	const auto tag = data.mid(data.size() - kMacSize, kMacSize);
 	const auto body = data.left(data.size() - kMacSize);
 	if (!EqualBytes(tag, HmacSha256(macKey(), body))) {
@@ -186,8 +227,6 @@ bool SecretChatKeysFile::write(const QByteArray &payload) {
 	out.append(
 		reinterpret_cast<const char*>(&kVersion),
 		sizeof(kVersion));
-	const auto chatId = quint64(_chatId);
-	out.append(reinterpret_cast<const char*>(&chatId), sizeof(chatId));
 	out.append(iv);
 	out.append(sealed);
 	out.append(HmacSha256(macKey(), out));
