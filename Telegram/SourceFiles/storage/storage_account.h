@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/stickers/data_stickers_set.h"
 #include "data/data_drafts.h"
 #include "data/data_peer_id.h"
+#include "storage/details/storage_secret_chat_file.h"
 #include "storage/details/storage_secret_chat_master.h"
 #include "webview/webview_common.h"
 
@@ -186,12 +187,14 @@ public:
 	[[nodiscard]] bool writeSecretChatState(
 		SecretChatId id,
 		const QByteArray &serialized);
-	[[nodiscard]] QByteArray readSecretChatState(SecretChatId id) const;
+	[[nodiscard]] details::FileReadResult readSecretChatState(
+		SecretChatId id) const;
 
 	[[nodiscard]] bool writeSecretChatKeys(
 		SecretChatId id,
 		const QByteArray &serialized);
-	[[nodiscard]] QByteArray readSecretChatKeys(SecretChatId id);
+	[[nodiscard]] details::FileReadResult readSecretChatKeys(
+		SecretChatId id);
 
 	void writeSecretChatHistoryBatch(
 		SecretChatId id,
