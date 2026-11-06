@@ -177,6 +177,9 @@ public:
 
 	void addCreatedOlderLocalSlice(
 		const std::vector<not_null<HistoryItem*>> &items);
+	void addCreatedLocalSliceBefore(
+		MsgId beforeId,
+		const std::vector<not_null<HistoryItem*>> &items);
 
 	not_null<HistoryItem*> addSponsoredMessage(
 		MsgId id,
