@@ -396,6 +396,7 @@ public:
 		MsgId replyTo,
 		MsgId replyToTop,
 		bool isForumPost);
+	void applyReplyTo(MsgId replyTo);
 	void setPostAuthor(const QString &author);
 	void setAyuHint(const QString &hint);
 	void setRealId(MsgId newId);
