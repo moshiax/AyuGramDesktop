@@ -175,6 +175,9 @@ public:
 		HistoryItemCommonFields &&fields,
 		not_null<GameData*> game);
 
+	void addCreatedOlderLocalSlice(
+		const std::vector<not_null<HistoryItem*>> &items);
+
 	not_null<HistoryItem*> addSponsoredMessage(
 		MsgId id,
 		Data::SponsoredFrom from,
