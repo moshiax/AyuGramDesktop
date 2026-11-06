@@ -702,19 +702,20 @@ void Account::writeMap() {
 }
 
 void Account::reset() {
-	for (const auto &[id, keys] : _secretChatsMap) {
-		push(keys.state);
-		const auto pushLog = [&](FileKey key) {
-			if (key) {
-				const auto name = ToFilePart(key);
-				result.emplace(name);
-				result.emplace(name + 'c');
-			}
-		};
-		pushLog(keys.historyLog);
-		pushLog(keys.outboxLog);
-	}	auto names = collectGoodNames();
-	_draftsMap.clear();
+	_readingFeatured = 0;
+	_preloadedStickerSets.clear();
+	_writeSearchSuggestionsTimer.cancel();
+
+	_voiceDrafts = nullptr;
+	ScheduleRemoveFolder(VoiceDrafts::Path(_basePath));
+	RemoveSecretChatKeystoreElement(_basePath);
+
+	_secretChatLogs.clear();
+	_secretChatOutboxLogs.clear();
+	_secretChatKeysWritten.clear();
+	_secretChatKeysSnapshot.clear();
+	_secretChatKeysGeneration.clear();
+	auto names = collectGoodNames();	_draftsMap.clear();
 	_draftCursorsMap.clear();
 	_draftsNotReadMap.clear();
 _locationsKey = _trustedBotsKey = 0;
