@@ -172,7 +172,8 @@ void History::itemVanished(not_null<HistoryItem*> item) {
 	if (lastKeyboardId == item->id) {
 		clearLastKeyboard();
 	}
-	if ((!item->out() || item->isPost())
+	if (!_unreadCountSuppressed
+		&& (!item->out() || item->isPost())
 		&& item->unread(this)
 		&& unreadCount() > 0) {
 		setUnreadCount(unreadCount() - 1);
@@ -1209,10 +1210,13 @@ void History::newItemAdded(not_null<HistoryItem*> item) {
 	}
 	if (item->out()) {
 		if (item->isFromScheduled() && unreadCountRefreshNeeded(item->id)) {
-			if (unreadCountKnown()) {
-				setUnreadCount(unreadCount() + 1);
-			} else if (!isForum()) {
-				owner().histories().requestDialogEntry(this);
+			if (!_unreadCountSuppressed) {
+				if (unreadCountKnown()) {
+					setUnreadCount(unreadCount() + 1);
+				} else if (!isForum()) {
+					auto &histories = owner().histories();
+					histories.requestDialogEntry(this);
+				}
 			}
 		} else {
 			destroyUnreadBar();
@@ -1225,10 +1229,13 @@ void History::newItemAdded(not_null<HistoryItem*> item) {
 		}
 	} else {
 		if (item->unread(this)) {
-			if (unreadCountKnown()) {
-				setUnreadCount(unreadCount() + 1);
-			} else if (!isForum()) {
-				owner().histories().requestDialogEntry(this);
+			if (!_unreadCountSuppressed) {
+				if (unreadCountKnown()) {
+					setUnreadCount(unreadCount() + 1);
+				} else if (!isForum()) {
+					auto &histories = owner().histories();
+					histories.requestDialogEntry(this);
+				}
 			}
 		} else {
 			inboxRead(item);
@@ -1391,6 +1398,16 @@ void History::addCreatedOlderLocalSlice(
 		addItemToBlock(item);
 	}
 	finishBuildingFrontBlock();
+}
+
+void History::addCreatedLocalMessage(not_null<HistoryItem*> item) {
+	Expects(item->history() == this);
+	Expects(item->isLocal());
+	Expects(!item->mainView());
+	addItemToBlock(item);
+	if (const auto last = lastMessage(); !last || item->id > last->id) {
+		setLastMessage(item);
+	}
 }
 
 void History::addCreatedLocalSliceBefore(
@@ -1810,6 +1827,10 @@ int History::unreadCount() const {
 
 bool History::unreadCountKnown() const {
 	return _unreadCount.has_value();
+}
+
+void History::setUnreadCountSuppressed(bool suppressed) {
+	_unreadCountSuppressed = suppressed;
 }
 
 void History::setUnreadCount(int newUnreadCount) {
