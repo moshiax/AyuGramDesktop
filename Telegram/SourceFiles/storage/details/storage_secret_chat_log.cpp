@@ -220,12 +220,13 @@ void SecretChatLog::write(const std::vector<SecretChatLogOp> &ops) {
 			cleared = true;
 		}
 	}
-	_file.flush();
-	if (!SyncPathToDisk(_path)) {
+	const auto flushed = _file.flush();
+	const auto reachedDisk = flushed && _durable && SyncPathToDisk(_path);
+	if (!flushed || (_durable && !reachedDisk)) {
 		LOG(("SecretChats Error: could not sync log '%1' to disk."
 			).arg(_path));
 	}
-	if (_chain.seq > _journalSeq) {
+	if (reachedDisk && (_chain.seq > _journalSeq)) {
 		appendJournalEntry();
 	}
 	if (cleared || compactRequired()) {
