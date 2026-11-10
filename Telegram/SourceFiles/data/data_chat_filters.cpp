@@ -164,6 +164,18 @@ ChatFilter ChatFilter::withTitle(const QString &title) const {
 	return result;
 }
 
+ChatFilter ChatFilter::withSecretPinnedFrom(const ChatFilter &local) const {
+	auto result = *this;
+	for (const auto &history : local.pinned()) {
+		if (history->peer->isSecretChat()
+			&& !ranges::contains(result._pinned, history)) {
+			result._pinned.push_back(history);
+			result._always.emplace(history);
+		}
+	}
+	return result;
+}
+
 ChatFilter ChatFilter::withChatlist(bool chatlist, bool hasMyLinks) const {
 	auto result = *this;
 	result._flags &= Flag::RulesMask;
@@ -183,17 +195,17 @@ MTPDialogFilter ChatFilter::tl(FilterId replaceId) const {
 	auto pinned = QVector<MTPInputPeer>();
 	pinned.reserve(_pinned.size());
 	for (const auto &history : _pinned) {
-if (!history->peer->isSecretChat()) {
-`t`t`t pinned.push_back(history->peer->input);
-`t`t}
+		if (!history->peer->isSecretChat()) {
+			pinned.push_back(history->peer->input);
+		}
 		always.remove(history);
 	}
 	auto include = QVector<MTPInputPeer>();
 	include.reserve(always.size());
 	for (const auto &history : always) {
 if (!history->peer->isSecretChat()) {
-`t`t`t include.push_back(history->peer->input);
-`t`t}
+			 include.push_back(history->peer->input);
+		}
 	}
 	if (_flags & Flag::Chatlist) {
 		using TLFlag = MTPDdialogFilterChatlist::Flag;
@@ -223,8 +235,8 @@ if (!history->peer->isSecretChat()) {
 	never.reserve(_never.size());
 	for (const auto &history : _never) {
 if (!history->peer->isSecretChat()) {
-`t`t`t never.push_back(history->peer->input);
-`t`t}
+			 never.push_back(history->peer->input);
+		}
 	}
 	return MTP_dialogFilter(
 		MTP_flags(flags),
@@ -274,10 +286,10 @@ const base::flat_set<not_null<History*>> &ChatFilter::never() const {
 }
 
 bool ChatFilter::contains(not_null<History*> history) const {
-`tconst auto secretUser = history->peer->secretChatUser();
-`tconst auto listed = secretUser
-`t`t? history->owner().historyLoaded(secretUser)
-`t`t: history.get();
+	const auto secretUser = history->peer->secretChatUser();
+	const auto listed = secretUser
+		? history->owner().historyLoaded(secretUser)
+		: history.get();
 	const auto flag = [&] {
 		const auto peer = history->peer;
 		if (const auto user = peer->secretChatUser()) {
@@ -399,7 +411,8 @@ void ChatFilters::received(const QVector<MTPDialogFilter> &list) {
 	auto position = 0;
 	auto changed = false;
 	for (const auto &filter : list) {
-		auto parsed = ChatFilter::FromTL(filter, _owner);
+		auto parsed = withLocalSecretPinned(
+			ChatFilter::FromTL(filter, _owner));
 		if (settings->hideAllChatsFolder && parsed.id() == 0 && list.size() > 1) {
 			continue;
 		}
@@ -433,13 +446,19 @@ void ChatFilters::received(const QVector<MTPDialogFilter> &list) {
 	}
 }
 
+ChatFilter ChatFilters::withLocalSecretPinned(ChatFilter parsed) const {
+	const auto i = ranges::find(_list, parsed.id(), &ChatFilter::id);
+	return (i != end(_list)) ? parsed.withSecretPinnedFrom(*i) : parsed;
+}
+
 void ChatFilters::apply(const MTPUpdate &update) {
 	// AyuGram hideAllChatsFolder
 	const auto settings = &AyuSettings::getInstance();
 
 	update.match([&](const MTPDupdateDialogFilter &data) {
 		if (const auto filter = data.vfilter()) {
-			auto parsed = ChatFilter::FromTL(*filter, _owner);
+			auto parsed = withLocalSecretPinned(
+				ChatFilter::FromTL(*filter, _owner));
 			if (settings->hideAllChatsFolder && parsed.id() == 0) {
 				return;
 			}
