@@ -467,7 +467,9 @@ void Updates::stateDone(const MTPupdates_State &state) {
 	_noUpdatesTimer.callOnce(kNoUpdatesTimeout);
 	_ptsWaiter.setRequesting(false);
 
-	if (wasQts >= 0 && wasQts < d.vqts().v) {
+	if (wasQts >= 0
+		&& wasQts < d.vqts().v
+		&& session().secretChats().updatesAllowed()) {
 		getDifference();
 	}
 	session().api().requestDialogs();
@@ -488,7 +490,8 @@ void Updates::differenceDone(const MTPupdates_Difference &result) {
 		_ptsWaiter.setRequesting(false);
 	} break;
 	case mtpc_updates_differenceSlice: {
-		auto &d = result.c_updates_differenceSlice();
+		const auto &d = result.c_updates_differenceSlice();
+		const auto wasPts = _ptsWaiter.current();
 		feedDifference(d.vusers(), d.vchats(), d.vnew_messages(), d.vother_updates());
 
 		const auto &s = d.vintermediate_state().c_updates_state();
@@ -498,6 +501,13 @@ void Updates::differenceDone(const MTPupdates_Difference &result) {
 		setState(s.vpts().v, s.vdate().v, s.vqts().v, s.vseq().v);
 
 		_ptsWaiter.setRequesting(false);
+
+		if (s.vpts().v <= wasPts
+			&& !session().secretChats().updatesAllowed()) {
+			_lastUpdateTime = crl::now();
+			_noUpdatesTimer.callOnce(kNoUpdatesTimeout);
+			break;
+		}
 
 		MTP_LOG(0, ("getDifference "
 			"{ good - after a slice of difference was received }%1"
