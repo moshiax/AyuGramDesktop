@@ -274,6 +274,10 @@ const base::flat_set<not_null<History*>> &ChatFilter::never() const {
 }
 
 bool ChatFilter::contains(not_null<History*> history) const {
+`tconst auto secretUser = history->peer->secretChatUser();
+`tconst auto listed = secretUser
+`t`t? history->owner().historyLoaded(secretUser)
+`t`t: history.get();
 	const auto flag = [&] {
 		const auto peer = history->peer;
 		if (const auto user = peer->secretChatUser()) {
@@ -298,7 +302,7 @@ bool ChatFilter::contains(not_null<History*> history) const {
 			Unexpected("Peer type in ChatFilter::contains.");
 		}
 	}();
-	if (_never.contains(history)) {
+	if (listed && _never.contains(listed)) {
 		return false;
 	}
 	const auto state = (_flags & (Flag::NoMuted | Flag::NoRead))
@@ -317,7 +321,7 @@ bool ChatFilter::contains(not_null<History*> history) const {
 				|| history->fakeUnreadWhileOpened())
 			&& (!(_flags & Flag::NoArchived)
 				|| (history->folderKnown() && !history->folder())))
-		|| _always.contains(history);
+		|| (listed && _always.contains(listed));
 }
 
 ChatFilters::ChatFilters(not_null<Session*> owner)
