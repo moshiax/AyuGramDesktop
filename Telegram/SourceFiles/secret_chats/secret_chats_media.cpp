@@ -168,13 +168,6 @@ constexpr auto kMaxThumbDecodeSide = 320;
 	return result;
 }
 
-[[nodiscard]] QString RewriteBadMime(const QString &mime) {
-	return (mime == u"application/x-tgsticker"_q
-		|| mime == u"application/x-tgsdice"_q)
-		? u"application/x-bad-tgsticker"_q
-		: mime;
-}
-
 struct FileFields {
 	QByteArray thumb;
 	int32 thumbW = 0;
@@ -296,7 +289,7 @@ struct FileFields {
 			QByteArray(),
 			date,
 			fields.attributes,
-			RewriteBadMime(fields.mime),
+			fields.mime,
 			InlineImageLocation{ .bytes = inlineThumb },
 			thumbLocation,
 			ImageWithLocation(),
@@ -321,7 +314,7 @@ struct FileFields {
 		QByteArray(),
 		data.vdate().v,
 		ConvertAttributes(data.vattributes().v),
-		RewriteBadMime(qs(data.vmime_type())),
+		qs(data.vmime_type()),
 		InlineImageLocation(),
 		ImageWithLocation(),
 		ImageWithLocation(),
