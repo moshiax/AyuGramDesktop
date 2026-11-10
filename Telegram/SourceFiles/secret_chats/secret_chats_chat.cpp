@@ -373,6 +373,7 @@ void Chat::dropRecordOfRemovedItem(int64 msgId) {
 	if (_dematerializing) {
 		return;
 	}
+	forgetPendingUpload(msgId);
 	const auto i = ranges::find(_history, msgId, &HistoryRecord::msgId);
 	if (i != end(_history)
 		&& i->destroyAt > 0
@@ -726,6 +727,7 @@ bool Chat::sendServiceAction(
 void Chat::deleteMessages(const std::vector<int64> &msgIds) {
 	auto randomIds = QVector<MTPlong>();
 	for (const auto msgId : msgIds) {
+		forgetPendingUpload(msgId);
 		const auto i = ranges::find(
 			_history,
 			msgId,
@@ -1020,13 +1022,17 @@ void Chat::applySent(uint64 randomId, TimeId date) {
 }
 
 void Chat::failUploadedFile(int64 msgId) {
+	forgetPendingUpload(msgId);
+	dropSendingMedia(msgId);
+}
+
+void Chat::forgetPendingUpload(int64 msgId) {
 	if (const auto i = _pendingUploads.find(msgId)
 		; i != end(_pendingUploads)) {
 		WipeAndClear(i->second.mediaTl);
 		WipeAndClear(i->second.entitiesTl);
 		_pendingUploads.erase(i);
 	}
-	dropSendingMedia(msgId);
 }
 
 void Chat::failSent(uint64 randomId, const MTP::Error &error) {
