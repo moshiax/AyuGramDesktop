@@ -712,6 +712,36 @@ void Account::reset() {
 
 	_secretChatLogs.clear();
 	_secretChatOutboxLogs.clear();
+	_secretChatHeadsLogs.clear();
+	_secretChatRecordKeysLogs.clear();
+	_secretChatSearchLogs.clear();
+	_secretChatKeysWritten.clear();
+	_secretChatKeysSnapshot.clear();
+	_secretChatKeysGeneration.clear();
+	_secretChatRecordKeys.clear();
+	_secretChatRecordKeysLoaded.clear();
+	_secretChatsTombstones.clear();
+	_secretChatsDhVerified = QByteArray();
+	_secretChatMaster.reset();
+	_secretChatMasterTried = false;
+	auto names = collectGoodNames();
+	_draftsMap.clear();
+	_draftCursorsMap.clear();
+	_draftsNotReadMap.clear();
+	_botStoragesMap.clear();
+	_botStoragesNotReadMap.clear();
+	_secretChatsMap.clear();
+	for (auto &[id, keys] : _secretChatRecordKeys) {
+		for (auto &[msgId, key] : keys) {
+			SecretChats::WipeAndClear(key);
+		}
+	}
+	_secretChatRecordKeys.clear();
+	_secretChatRecordKeysLoaded.clear();
+	_secretChatsTombstones.clear();
+	_secretChatsDhVerified = QByteArray();
+	_secretChatMaster.reset();
+	_secretChatMasterTried = false;
 	_secretChatKeysWritten.clear();
 	_secretChatKeysSnapshot.clear();
 	_secretChatKeysGeneration.clear();
