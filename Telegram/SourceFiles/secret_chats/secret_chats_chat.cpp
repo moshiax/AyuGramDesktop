@@ -913,6 +913,7 @@ void Chat::clearMaterializedHistory() {
 		WipeRecord(record);
 	}
 	_history.clear();
+	_owner->wipeChatMedia(_state.id());
 	_windowLo = _windowHi = -1;
 	logClear();
 	if (const auto history = session().data().historyLoaded(_peer)) {
