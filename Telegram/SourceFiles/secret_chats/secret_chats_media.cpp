@@ -763,7 +763,7 @@ std::optional<SecretApi::MTPDecryptedMessageMedia> BuildExternalDocument(
 
 std::shared_ptr<FilePrepareResult> PrepareExistingDocument(
 		not_null<DocumentData*> document,
-		const QByteArray &content,
+		QByteArray content,
 		TextWithTags caption) {
 	auto result = MakePreparedFile({
 		.id = base::RandomValue<uint64>(),
@@ -773,7 +773,7 @@ std::shared_ptr<FilePrepareResult> PrepareExistingDocument(
 	result->filename = document->filename();
 	result->filemime = document->mimeString();
 	result->filesize = content.size();
-	result->content = content;
+	result->content = std::move(content);
 
 	result->document = MTP_document(
 		MTP_flags(0),
@@ -782,7 +782,7 @@ std::shared_ptr<FilePrepareResult> PrepareExistingDocument(
 		MTP_bytes(QByteArray()),
 		MTP_int(document->date),
 		MTP_string(document->mimeString()),
-		MTP_long(content.size()),
+		MTP_long(result->filesize),
 		MTP_vector<MTPPhotoSize>(),
 		MTPVector<MTPVideoSize>(),
 		MTP_int(0),
