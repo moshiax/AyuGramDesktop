@@ -468,10 +468,13 @@ void Chat::sendRequest() {
 				_state.rawId
 			).arg(error.type()));
 
-		_state.state = State::Closed;
-		clearHandshake();
-		persist();
-		syncPeer();
+		if (_state.state == State::Requesting
+			|| _state.state == State::Waiting) {
+			_state.state = State::Closed;
+			clearHandshake();
+			persist();
+			syncPeer();
+		}
 	}).send();
 }
 
@@ -499,10 +502,12 @@ void Chat::sendAccept() {
 				).arg(
 					_state.rawId
 				).arg(error.type()));
-			_state.state = State::Closed;
-			clearHandshake();
-			persist();
-			syncPeer();
+			if (_state.state == State::Accepting) {
+				_state.state = State::Closed;
+				clearHandshake();
+				persist();
+				syncPeer();
+			}
 		}
 	}).send();
 }
