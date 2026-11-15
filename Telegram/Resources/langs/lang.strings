@@ -1,4 +1,4 @@
-﻿/*
+/*
 This file is part of Telegram Desktop,
 the official desktop application for the Telegram messaging service.
 
@@ -5358,6 +5358,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_secret_chat_joined" = "{user} joined your secret chat";
 "lng_secret_chat_created" = "You joined the secret chat";
 "lng_secret_chat_closed" = "Secret chat cancelled";
+"lng_secret_chat_key_not_ready" = "The encryption key is not ready yet.";
 "lng_secret_chat_delete_button" = "Delete Chat";
 "lng_secret_chat_delete_sure" = "Are you sure you want to delete this secret chat?";
 "lng_secret_chat_about_header" = "Secret chats:";
