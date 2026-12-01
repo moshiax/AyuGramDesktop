@@ -830,6 +830,10 @@ void Instance::abortOnLostUpdates() {
 		chat->abortLostUpdates();
 	}
 	_pendingMessages.clear();
+	_refusedDifference.clear();
+	_refusedDifferenceQts = -1;
+	_refusedDifferenceDropped = false;
+	_inboundStorageRefused = false;
 	_qtsGapTimer.cancel();
 	_qts = -1;
 	_ackedQts = -1;
