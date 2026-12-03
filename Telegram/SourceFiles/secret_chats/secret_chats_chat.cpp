@@ -48,6 +48,22 @@ namespace {
 
 using ChatHelpers::kMaxInboundTtl;
 
+[[nodiscard]] bool IsResendPlaceholder(
+		const SecretApi::MTPDecryptedMessage &message) {
+	using namespace SecretApi;
+	if (message.type() != mtpc_decryptedMessageService) {
+		return false;
+	}
+	const auto &service = message.c_decryptedMessageService();
+	const auto &action = service.vaction();
+	if (action.type() != mtpc_decryptedMessageActionDeleteMessages) {
+		return false;
+	}
+	const auto &ids = action.c_decryptedMessageActionDeleteMessages()
+		.vrandom_ids().v;
+	return ids.size() == 1 && ids.front().v == service.vrandom_id().v;
+}
+
 using ChatHelpers::BuildWrapper;
 using ChatHelpers::RecordEntities;
 
@@ -1362,8 +1378,12 @@ void Chat::handleDecrypted(
 		failAndDiscard(u"Negative seq_no."_q);
 		return;
 	}
-	const auto inRaw = inSeqNo / 2;
 	const auto outRaw = outSeqNo / 2;
+	const auto placeholder = outRaw >= _state.inSeqNo
+		&& outRaw <= _state.resendRequestedTill
+		&& int64(inSeqNo) == int64(outSeqNo) + 1
+		&& IsResendPlaceholder(fields.vmessage());
+	const auto inRaw = placeholder ? _state.hisInSeqNo : inSeqNo / 2;
 	if (outRaw < _state.inSeqNo) {
 		DEBUG_LOG(("SecretChats Info: dropping old seq %1 in chat %2."
 			).arg(
