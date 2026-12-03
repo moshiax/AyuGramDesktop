@@ -1471,6 +1471,7 @@ void Chat::drainPendingInbound() {
 			return;
 		}
 		auto next = std::move(i->second);
+		next.ack = std::max(next.ack, _state.hisInSeqNo);
 		_state.pendingInbound.erase(i);
 		processInbound(std::move(next));
 	}
