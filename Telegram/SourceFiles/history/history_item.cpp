@@ -1009,6 +1009,10 @@ void HistoryItem::finishEdition(int oldKeyboardTop) {
 void HistoryItem::setGroupId(MessageGroupId groupId) {
 	Expects(!_groupId);
 
+	if (history()->peer->isSecretChat() && out()) {
+		constexpr auto kOutgoingSecretAlbum = uint64(1) << 56;
+		groupId.peerAndScheduledFlag |= kOutgoingSecretAlbum;
+	}
 	_groupId = groupId;
 	_history->owner().groups().registerMessage(this);
 }
