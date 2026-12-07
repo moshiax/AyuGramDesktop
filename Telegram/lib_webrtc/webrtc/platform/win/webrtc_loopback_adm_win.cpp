@@ -12,6 +12,7 @@
 #include <api/audio/audio_frame.h>
 
 extern "C" {
+#include <libavutil/version.h>
 #include <libswresample/swresample.h>
 } // extern "C"
 
@@ -685,6 +686,28 @@ bool AudioDeviceLoopbackWin::setupResampler(
 	const auto srcChannelLayout = channelLayout;
 	const auto srcSampleFormat = AVSampleFormat(inputFormat);
 	const auto srcSampleRate = sampleRate;
+	int result = 0;
+#if LIBAVUTIL_VERSION_MAJOR > 57 \
+	|| (LIBAVUTIL_VERSION_MAJOR == 57 && LIBAVUTIL_VERSION_MINOR >= 28)
+	(void)channels;
+	AVChannelLayout dstLayout = AV_CHANNEL_LAYOUT_STEREO;
+	AVChannelLayout srcLayout = {};
+	if (av_channel_layout_from_mask(&srcLayout, srcChannelLayout) < 0) {
+		captureFailed("Could not create source channel layout: " + info());
+		return false;
+	}
+	result = swr_alloc_set_opts2(
+		&_swrContext,
+		&dstLayout,
+		dstSampleFormat,
+		dstSampleRate,
+		&srcLayout,
+		srcSampleFormat,
+		srcSampleRate,
+		0,
+		nullptr);
+	av_channel_layout_uninit(&srcLayout);
+#else // LIBAVUTIL_VERSION_MAJOR > 57 || (LIBAVUTIL_VERSION_MAJOR == 57 && LIBAVUTIL_VERSION_MINOR >= 28)
 	_swrContext = swr_alloc_set_opts(
 		_swrContext,
 		dstChannelLayout,
@@ -695,8 +718,15 @@ bool AudioDeviceLoopbackWin::setupResampler(
 		srcSampleRate,
 		0,
 		nullptr);
-	auto result = 0;
-	if (!_swrContext) {
+	#endif // LIBAVUTIL_VERSION_MAJOR > 57 || (LIBAVUTIL_VERSION_MAJOR == 57 && LIBAVUTIL_VERSION_MINOR >= 28)
+	if (result < 0) {
+		char err[AV_ERROR_MAX_STRING_SIZE] = { 0 };
+		captureFailed("Could not configure resampler, error "
+			+ std::to_string(result)
+			+ " (" + av_make_error_string(err, sizeof(err), result) + "): "
+			+ info());
+		return false;
+	} else if (!_swrContext) {
 		captureFailed("Could not allocate resampler: " + info());
 		return false;
 	} else if ((result = swr_init(_swrContext)) < 0) {

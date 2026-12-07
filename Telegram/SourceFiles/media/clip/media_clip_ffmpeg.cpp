@@ -144,7 +144,7 @@ ReaderImplementation::ReadResult FFMpegReaderImplementation::readNextFrame() {
 }
 
 void FFMpegReaderImplementation::processReadFrame() {
-	int64 duration = _frame->pkt_duration;
+	int64 duration = _frame->duration;
 	int64 framePts = _frame->pts;
 	crl::time frameMs = (framePts * 1000LL * _fmtContext->streams[_streamId]->time_base.num) / _fmtContext->streams[_streamId]->time_base.den;
 	_currentFrameDelay = _nextFrameDelay;
@@ -154,7 +154,7 @@ void FFMpegReaderImplementation::processReadFrame() {
 		frameMs = _frameMs + _currentFrameDelay;
 	}
 
-	if (duration == AV_NOPTS_VALUE) {
+	if (duration <= 0) {
 		_nextFrameDelay = 0;
 	} else {
 		_nextFrameDelay = (duration * 1000LL * _fmtContext->streams[_streamId]->time_base.num) / _fmtContext->streams[_streamId]->time_base.den;

@@ -229,7 +229,7 @@ enum AVPixelFormat GetFormatImplementation(
 IOPointer MakeIOPointer(
 		void *opaque,
 		int(*read)(void *opaque, uint8_t *buffer, int bufferSize),
-		int(*write)(void *opaque, uint8_t *buffer, int bufferSize),
+		int(*write)(void *opaque, const uint8_t *buffer, int bufferSize),
 		int64_t(*seek)(void *opaque, int64_t offset, int whence)) {
 	auto buffer = reinterpret_cast<uchar*>(av_malloc(kAvioBlockSize));
 	if (!buffer) {
@@ -262,7 +262,7 @@ void IODeleter::operator()(AVIOContext *value) {
 FormatPointer MakeFormatPointer(
 		void *opaque,
 		int(*read)(void *opaque, uint8_t *buffer, int bufferSize),
-		int(*write)(void *opaque, uint8_t *buffer, int bufferSize),
+		int(*write)(void *opaque, const uint8_t *buffer, int bufferSize),
 		int64_t(*seek)(void *opaque, int64_t offset, int whence)) {
 	auto io = MakeIOPointer(opaque, read, write, seek);
 	if (!io) {

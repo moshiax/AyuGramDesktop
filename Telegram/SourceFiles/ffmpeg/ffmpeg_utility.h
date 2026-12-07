@@ -112,7 +112,7 @@ using IOPointer = std::unique_ptr<AVIOContext, IODeleter>;
 [[nodiscard]] IOPointer MakeIOPointer(
 	void *opaque,
 	int(*read)(void *opaque, uint8_t *buffer, int bufferSize),
-	int(*write)(void *opaque, uint8_t *buffer, int bufferSize),
+	int(*write)(void *opaque, const uint8_t *buffer, int bufferSize),
 	int64_t(*seek)(void *opaque, int64_t offset, int whence));
 
 struct FormatDeleter {
@@ -122,7 +122,7 @@ using FormatPointer = std::unique_ptr<AVFormatContext, FormatDeleter>;
 [[nodiscard]] FormatPointer MakeFormatPointer(
 	void *opaque,
 	int(*read)(void *opaque, uint8_t *buffer, int bufferSize),
-	int(*write)(void *opaque, uint8_t *buffer, int bufferSize),
+	int(*write)(void *opaque, const uint8_t *buffer, int bufferSize),
 	int64_t(*seek)(void *opaque, int64_t offset, int whence));
 
 struct CodecDeleter {
