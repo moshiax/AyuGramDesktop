@@ -249,7 +249,7 @@ struct Instance::Inner::Private {
 		return nbytes;
 	}
 
-	static int WriteData(void *opaque, uint8_t *buf, int buf_size) {
+	static int WriteData(void *opaque, const uint8_t *buf, int buf_size) {
 		auto l = reinterpret_cast<Private*>(opaque);
 
 		if (buf_size <= 0) return 0;

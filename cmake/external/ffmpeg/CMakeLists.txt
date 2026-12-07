@@ -41,6 +41,22 @@ if (LINUX)
         -lswscale
         -lavutil
     )
+elseif (WIN32)
+    set(ffmpeg_lib_loc ${libs_loc}/ffmpeg)
+
+    target_include_directories(external_ffmpeg SYSTEM
+    INTERFACE
+        ${ffmpeg_lib_loc}
+    )
+
+    list(APPEND ffmpeg_lib_list
+        ${ffmpeg_lib_loc}/libavfilter/avfilter.lib
+        ${ffmpeg_lib_loc}/libavformat/avformat.lib
+        ${ffmpeg_lib_loc}/libavcodec/avcodec.lib
+        ${ffmpeg_lib_loc}/libswresample/swresample.lib
+        ${ffmpeg_lib_loc}/libswscale/swscale.lib
+        ${ffmpeg_lib_loc}/libavutil/avutil.lib
+    )
 else()
     set(ffmpeg_lib_loc ${libs_loc}/ffmpeg)
 

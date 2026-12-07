@@ -291,7 +291,7 @@ void FrameGenerator::Impl::jumpToStart() {
 
 void FrameGenerator::Impl::resolveNextFrameTiming() {
 	const auto base = _format->streams[_streamId]->time_base;
-	const auto duration = _next.frame->pkt_duration;
+	const auto duration = _next.frame->duration;
 	const auto framePts = _next.frame->pts;
 	auto framePosition = (framePts * 1000LL * base.num) / base.den;
 	_currentFrameDelay = _nextFrameDelay;
@@ -301,7 +301,7 @@ void FrameGenerator::Impl::resolveNextFrameTiming() {
 		framePosition = _framePosition + _currentFrameDelay;
 	}
 
-	if (duration == AV_NOPTS_VALUE) {
+	if (duration <= 0) {
 		_nextFrameDelay = 0;
 	} else {
 		_nextFrameDelay = (duration * 1000LL * base.num) / base.den;
