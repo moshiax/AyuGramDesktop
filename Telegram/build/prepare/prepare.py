@@ -134,6 +134,7 @@ envForThirdPartyKey = hashlib.sha1(envForThirdPartyKeyString.encode('utf-8')).he
 modifiedEnv = os.environ.copy()
 for key in environment:
     modifiedEnv[key] = environment[key]
+modifiedEnv['PATCHES_DIR'] = os.path.realpath(os.path.join(scriptPath, '..', 'patches'))
 
 modifiedEnv['PATH'] = environment['PATH_PREFIX'] + modifiedEnv['PATH']
 
@@ -160,9 +161,15 @@ def computeCacheKey(stage):
         stage['commands']
     ]
     for pattern in stage['dependencies']:
-        pathlist = glob.glob(os.path.join(libsDir, pattern))
+        if pattern.startswith('repo:'):
+            pathlist = glob.glob(
+                os.path.join(scriptPath, pattern[len('repo:'):]),
+                recursive=True)
+            pathlist = [path for path in pathlist if os.path.isfile(path)]
+        else:
+            pathlist = glob.glob(os.path.join(libsDir, pattern))
         items = [pattern]
-        if len(pathlist) == 0:
+        if len(pathlist) == 0 and not pattern.startswith('repo:'):
             pathlist = glob.glob(os.path.join(thirdPartyDir, pattern))
         if len(pathlist) == 0:
             error('Nothing found: ' + pattern)
@@ -433,9 +440,11 @@ if customRunCommand:
     finish(0)
 
 stage('patches', """
-    git clone https://github.com/desktop-app/patches.git
-    cd patches
-    git checkout b35735cd14
+depends:repo:../patches/**
+win:
+    xcopy "%PATCHES_DIR%" patches /E /I /Q /Y
+mac:
+    cp -R "$PATCHES_DIR" patches
 """)
 
 stage('msys64', """
@@ -1082,8 +1091,18 @@ stage('regex', """
 """)
 
 stage('ffmpeg', """
-    git clone -b n6.1.1 https://github.com/FFmpeg/FFmpeg.git ffmpeg
+    git clone -b release/8.1 https://github.com/FFmpeg/FFmpeg.git ffmpeg
     cd ffmpeg
+    git checkout e22a4510c982b048945052bd6a503475014b7ba0
+depends:cache_keys/opus
+depends:patches/ffmpeg/*.patch
+win:
+    for /f "delims=" %%i in ('dir /b /a-d /on ..\\patches\\ffmpeg\\*.patch') do (git apply "..\\patches\\ffmpeg\\%%i" || exit /b 1)
+mac:
+    find ../patches/ffmpeg -type f -name '*.patch' -print0 | sort -z | xargs -0 git apply
+win:
+depends:patches/ffmpeg.patch
+    git apply ../patches/ffmpeg.patch
 win:
     SET PATH_BACKUP_=%PATH%
     SET PATH=%ROOT_DIR%\\ThirdParty\\msys64\\usr\\bin;%PATH%
@@ -1092,6 +1111,7 @@ win:
     SET MSYS2_PATH_TYPE=inherit
 
 depends:patches/build_ffmpeg_win.sh
+    bash --login -c "mkdir -p ../gas-preprocessor"
     bash --login ../patches/build_ffmpeg_win.sh
 
     SET PATH=%PATH_BACKUP_%
