@@ -1,4 +1,4 @@
-import os, sys, pprint, re, json, pathlib, hashlib, subprocess, glob
+import os, sys, pprint, re, json, pathlib, hashlib, subprocess, glob, shlex
 
 executePath = os.getcwd()
 scriptPath = os.path.dirname(os.path.realpath(__file__))
@@ -352,6 +352,63 @@ class _GetchWindows:
 
 getch = _Getch()
 
+def gitRepositories(folder):
+    result = []
+    if not os.path.isdir(folder):
+        return result
+    for current, directories, files in os.walk(folder):
+        if '.git' in directories or '.git' in files:
+            result.append(current)
+            if '.git' in directories:
+                directories.remove('.git')
+    return result
+
+def resetGitRepositories(repositories):
+    for repository in sorted(repositories, key=lambda path: path.count(os.sep), reverse=True):
+        for arguments in (['reset', '--hard'], ['clean', '-fdx']):
+            if subprocess.run(
+                    ['git', '-C', repository] + arguments,
+                    env=modifiedEnv).returncode != 0:
+                return False
+    return True
+
+def reusableGitClones(commands):
+    result = []
+    for command in commands.split('\n'):
+        stripped = command.strip()
+        if re.match(r'git\s+checkout\s+', stripped):
+            result.append(stripped + ' || (git fetch --all --tags && ' + stripped + ')')
+            continue
+        if not re.match(r'git\s+clone\s+', stripped):
+            result.append(command)
+            continue
+        try:
+            arguments = shlex.split(stripped)
+        except ValueError:
+            result.append(command)
+            continue
+        urlIndex = next((i for i, value in enumerate(arguments)
+            if value.startswith(('https://', 'http://', 'ssh://', 'git@'))), -1)
+        if urlIndex < 0:
+            result.append(command)
+            continue
+        remote = arguments[urlIndex]
+        if urlIndex + 1 < len(arguments) and not arguments[urlIndex + 1].startswith('-'):
+            destination = arguments[urlIndex + 1]
+        else:
+            repository = remote.rstrip('/').rsplit('/', 1)[-1]
+            if ':' in repository and '://' not in remote:
+                repository = repository.rsplit(':', 1)[-1]
+            destination = repository[:-4] if repository.endswith('.git') else repository
+        if win:
+            marker = destination.replace('/', '\\') + '\\.git'
+            result.append('if not exist "' + marker + '" ' + stripped)
+            result.append('if exist "' + marker + '" git -C "' + destination + '" remote set-url origin "' + remote + '"')
+        else:
+            marker = destination.rstrip('/') + '/.git'
+            result.append('if [ ! -e "' + marker + '" ]; then ' + stripped + '; else git -C "' + destination + '" remote set-url origin "' + remote + '"; fi')
+    return '\n'.join(result)
+
 def runStages():
     onlyStages = []
     rebuildStale = False
@@ -379,7 +436,11 @@ def runStages():
         prefix = '[' + str(index) + '/' + str(count) + '](' + stage['location'] + '/' + stage['name'] + version + ')'
         print(prefix + ': ', end = '', flush=True)
         stage['key'] = computeCacheKey(stage)
-        commands = removeDir(stage['name']) + '\n' + stage['commands']
+        stagePath = os.path.join(stage['directory'], stage['name'])
+        reuseSource = os.path.exists(os.path.join(stagePath, '.git'))
+        commands = (reusableGitClones(stage['commands']) if reuseSource else stage['commands'])
+        if not reuseSource:
+            commands = removeDir(stage['name']) + '\n' + commands
         checkResult = 'Forced' if len(onlyStages) > 0 else checkCacheKey(stage)
         if checkResult == 'Good':
             print('SKIPPING')
@@ -418,6 +479,12 @@ def runStages():
             continue
         clearCacheKey(stage)
         print('BUILDING:')
+        if reuseSource:
+            print('Reusing Git checkout; resetting tracked files and cleaning build outputs.')
+            sourceRepositories = gitRepositories(stagePath)
+            if not resetGitRepositories(sourceRepositories):
+                print('Could not reset Git checkout; falling back to a fresh clone.')
+                commands = removeDir(stage['name']) + '\n' + stage['commands']
         os.chdir(stage['directory'])
         if not run(commands):
             print(prefix + ': FAILED')
