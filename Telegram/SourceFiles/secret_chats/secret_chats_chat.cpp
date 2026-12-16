@@ -736,8 +736,12 @@ void Chat::sendSticker(
 
 bool Chat::sendServiceAction(
 		const SecretApi::MTPDecryptedMessageAction &action) {
-	Expects(_state.state == State::Ready);
-
+	if (_state.state != State::Ready) {
+		LOG(("SecretChats Error: service action refused in chat %1, state %2.")
+			.arg(_state.rawId)
+			.arg(int(_state.state)));
+		return false;
+	}
 	const auto randomId = allocateRandomId();
 	const auto message = SecretApi::MTP_decryptedMessageService(
 		MTP_long(randomId),
