@@ -3628,8 +3628,10 @@ void ApiWrap::sendFiles(
 			album));
 		caption = TextWithTags();
 	}
-	if (album && !action.history->peer->isSecretChat()) {
-		_sendingAlbums.emplace(album->groupId, album);
+	if (album) {
+		if (!action.history->peer->isSecretChat()) {
+			_sendingAlbums.emplace(album->groupId, album);
+		}
 		album->items.reserve(tasks.size());
 		for (const auto &task : tasks) {
 			album->items.emplace_back(task->id());
