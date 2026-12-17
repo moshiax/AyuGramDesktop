@@ -23,7 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "main/main_session.h"
 #include "history/history.h"
-#include "main/main_session.h"
+#include "storage/storage_account.h"
 #include "window/notifications_manager.h"
 
 namespace Data {
@@ -410,7 +410,15 @@ void NotifySettings::updateLocal(DefaultNotify type) {
 		}
 	};
 	switch (type) {
-	case DefaultNotify::User: _owner->enumerateUsers(callback); break;
+	case DefaultNotify::User:
+		_owner->enumerateUsers(callback);
+		for (const auto id : _owner->session().local().secretChatsIds()) {
+			const auto peerId = peerFromSecretChat(id);
+			if (const auto peer = _owner->peerLoaded(peerId)) {
+				callback(peer);
+			}
+		}
+		break;
 	case DefaultNotify::Group: _owner->enumerateGroups(callback); break;
 	case DefaultNotify::Broadcast:
 		_owner->enumerateBroadcasts(callback);
@@ -504,7 +512,7 @@ bool NotifySettings::soundUnknown(not_null<const Thread*> thread) const {
 	const auto topic = thread->asTopic();
 	return (topic && topic->notify().settingsUnknown())
 		|| ((!topic || !topic->notify().sound().has_value())
-			&& soundUnknown(topic->channel()));
+			&& soundUnknown(thread->peer()));
 }
 
 bool NotifySettings::isMuted(
