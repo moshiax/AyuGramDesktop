@@ -15,6 +15,7 @@ namespace {
 
 constexpr auto kNewEntitiesLayer = 101;
 constexpr auto kSpoilerAndCustomEmojiLayer = 144;
+constexpr auto kMaxAutoParseLength = 4096;
 
 [[nodiscard]] bool IsFormattingEntity(const EntityInText &entity) {
 	switch (entity.type()) {
@@ -290,12 +291,22 @@ EntitiesInText EntitiesFromSecret(
 EntitiesInText InboundEntities(
 		const QString &text,
 		const QVector<SecretApi::MTPMessageEntity> &entities) {
+	const auto scan = (text.size() > kMaxAutoParseLength)
+		? text.left(kMaxAutoParseLength)
+		: text;
 	auto result = TextUtilities::ParseEntities(
-		text,
+		scan,
 		TextParseLinks
 			| TextParseMentions
 			| TextParseHashtags
 			| TextParseBotCommands).entities;
+	if (scan.size() < text.size() && !text.at(scan.size()).isSpace()) {
+		while (!result.empty()
+			&& result.back().offset() + result.back().length()
+				== scan.size()) {
+			result.pop_back();
+		}
+	}
 	for (const auto &entity : EntitiesFromSecret(entities)) {
 		if (IsFormattingEntity(entity)
 			&& (entity.offset() >= 0)
