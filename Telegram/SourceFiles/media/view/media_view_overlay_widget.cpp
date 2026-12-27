@@ -3708,7 +3708,16 @@ void OverlayWidget::startStreamingPlayer(
 	}
 
 	const auto position = _document
-		? startStreaming.startTime
+		? (startStreaming.startTime > 0
+			? startStreaming.startTime
+			: [&] {
+				auto &settings = _document->session().settings();
+				const auto saved = settings.mediaLastPlaybackPosition(
+					_document->id);
+				settings.setMediaLastPlaybackPosition(_document->id, 0);
+				_document->session().saveSettingsDelayed();
+				return saved;
+			}())
 		: _photo
 		? _photo->videoStartPosition()
 		: 0;
