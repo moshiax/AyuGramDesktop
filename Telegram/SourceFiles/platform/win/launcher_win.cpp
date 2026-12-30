@@ -10,6 +10,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/crash_reports.h"
 #include "core/update_checker.h"
 
+#include <QtCore/QDir>
+#include <QtCore/QResource>
+
 #include <windows.h>
 #include <shellapi.h>
 #include <VersionHelpers.h>
@@ -36,6 +39,27 @@ std::optional<QStringList> Launcher::readArgumentsHook(
 		}
 	}
 	return std::nullopt;
+}
+
+void Launcher::initHook() {
+#ifdef DESKTOP_APP_EXTERNAL_RCC
+	const auto resourcesDir = QDir(cExeDir() + u"resources"_q);
+	const auto files = resourcesDir.entryInfoList(
+		QStringList{ u"*.rcc"_q },
+		QDir::Files | QDir::Readable,
+		QDir::Name);
+	if (files.isEmpty()) {
+		LOG(("FATAL: No .rcc resource files found in '%1'.").arg(
+			resourcesDir.absolutePath()));
+		return;
+	}
+	for (const auto &info : files) {
+		const auto path = info.absoluteFilePath();
+		if (!QResource::registerResource(path)) {
+			LOG(("FATAL: Could not register resource '%1'.").arg(path));
+		}
+	}
+#endif // DESKTOP_APP_EXTERNAL_RCC
 }
 
 bool Launcher::launchUpdater(UpdaterLaunch action) {
