@@ -278,6 +278,7 @@ struct OverlayWidget::PipWrap {
 	PipWrap(const PipWrap &other) = delete;
 	PipWrap &operator=(const PipWrap &other) = delete;
 
+	const not_null<DocumentData*> document;
 	PipDelegate delegate;
 	Pip wrapped;
 	rpl::lifetime lifetime;
@@ -397,7 +398,8 @@ OverlayWidget::PipWrap::PipWrap(
 	std::shared_ptr<Streaming::Document> shared,
 	FnMut<void()> closeAndContinue,
 	FnMut<void()> destroy)
-: delegate(parent, &document->session())
+: document(document)
+, delegate(parent, &document->session())
 , wrapped(
 	&delegate,
 	document,
@@ -3310,6 +3312,8 @@ void OverlayWidget::show(OpenRequest request) {
 				|| (_document && (_document == document))) {
 				return close();
 			}
+		} else if (_pip && !story && document && (_pip->document == document)) {
+			return;
 		}
 	}
 	if (isHidden() || isMinimized()) {

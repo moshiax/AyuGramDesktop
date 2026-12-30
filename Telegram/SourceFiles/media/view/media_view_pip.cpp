@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/view/media_view_pip_opengl.h"
 #include "media/view/media_view_pip_raster.h"
 #include "media/audio/media_audio.h"
+#include "media/player/media_player_instance.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
 #include "data/data_file_origin.h"
@@ -939,7 +940,11 @@ Pip::Pip(
 	}, _panel.rp()->lifetime());
 }
 
-Pip::~Pip() = default;
+Pip::~Pip() {
+	Media::Player::SaveLastPlaybackPosition(
+		_data,
+		_instance.player().prepareLegacyState());
+}
 
 void Pip::setupPanel() {
 	_panel.init();
