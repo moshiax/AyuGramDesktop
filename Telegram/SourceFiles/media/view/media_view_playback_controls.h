@@ -48,6 +48,9 @@ public:
 		virtual void playbackControlsFromFullScreen() = 0;
 		virtual void playbackControlsToPictureInPicture() = 0;
 		virtual void playbackControlsRotate() = 0;
+		[[nodiscard]] virtual bool playbackControlsLoopEnabled() = 0;
+		[[nodiscard]] virtual bool playbackControlsLoopAvailable() = 0;
+		virtual void playbackControlsLoopToggled() = 0;
 	};
 
 	PlaybackControls(QWidget *parent, not_null<Delegate*> delegate);
@@ -68,6 +71,7 @@ protected:
 	void mousePressEvent(QMouseEvent *e) override;
 
 private:
+	void updateLoopState(bool enabled);
 	void handleSeekProgress(float64 progress);
 	void handleSeekFinished(float64 progress);
 
@@ -111,6 +115,8 @@ private:
 	object_ptr<Player::SpeedButton> _speedToggle;
 	object_ptr<Ui::IconButton> _fullScreenToggle;
 	object_ptr<Ui::IconButton> _pictureInPicture;
+	object_ptr<Ui::IconButton> _loopToggle;
+	const bool _loopAvailable = false;
 	object_ptr<Ui::LabelSimple> _playedAlready;
 	object_ptr<Ui::LabelSimple> _toPlayLeft;
 	object_ptr<Ui::LabelSimple> _downloadProgress = { nullptr };

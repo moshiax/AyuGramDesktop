@@ -3824,6 +3824,7 @@ bool OverlayWidget::createStreamingObjects() {
 			|| _document->isVideoFile()
 			|| _document->isVoiceMessage()
 			|| _document->isVideoMessage());
+	_videoLoop = !_streamed->withSound;
 	if (streamingRequiresControls()) {
 		_streamed->controls = std::make_unique<PlaybackControls>(
 			_body,
@@ -3892,7 +3893,11 @@ void OverlayWidget::handleStreamingUpdate(Streaming::Update &&update) {
 	}, [&](WaitingForData) {
 	}, [&](MutedByOther) {
 	}, [&](Finished) {
-		updatePlaybackState();
+		if (_videoLoop && _streamed->withSound) {
+			restartAtSeekPosition(0);
+		} else {
+			updatePlaybackState();
+		}
 	});
 }
 
@@ -4163,7 +4168,7 @@ void OverlayWidget::restartAtSeekPosition(crl::time position) {
 	};
 	if (!_streamed->withSound) {
 		options.mode = Streaming::Mode::Video;
-		options.loop = !_stories;
+		options.loop = !_stories && _videoLoop;
 	} else {
 		Assert(_document != nullptr);
 		const auto messageId = _message ? _message->fullId() : FullMsgId();
@@ -4227,6 +4232,26 @@ void OverlayWidget::playbackControlsVolumeChangeFinished() {
 	const auto volume = Core::App().settings().videoVolume();
 	if (volume > 0.) {
 		_lastPositiveVolume = volume;
+	}
+	activateControls();
+}
+
+bool OverlayWidget::playbackControlsLoopEnabled() {
+	return _videoLoop;
+}
+
+bool OverlayWidget::playbackControlsLoopAvailable() {
+	return _streamed && !_stories;
+}
+
+void OverlayWidget::playbackControlsLoopToggled() {
+	if (!playbackControlsLoopAvailable() || !_streamed) {
+		return;
+	}
+	_videoLoop = !_videoLoop;
+	if (!_streamed->withSound) {
+		const auto position = _streamed->instance.info().video.state.position;
+		restartAtSeekPosition(position);
 	}
 	activateControls();
 }

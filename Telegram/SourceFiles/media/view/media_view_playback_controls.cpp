@@ -39,6 +39,8 @@ PlaybackControls::PlaybackControls(
 	: nullptr)
 , _fullScreenToggle(this, st::mediaviewFullScreenButton)
 , _pictureInPicture(this, st::mediaviewPipButton)
+, _loopToggle(this, st::mediaviewLoopButton)
+, _loopAvailable(delegate->playbackControlsLoopAvailable())
 , _playedAlready(this, st::mediaviewPlayProgressLabel)
 , _toPlayLeft(this, st::mediaviewPlayProgressLabel)
 , _speedController(_speedToggle
@@ -60,6 +62,14 @@ PlaybackControls::PlaybackControls(
 
 	_pictureInPicture->addClickHandler([=] {
 		_delegate->playbackControlsToPictureInPicture();
+	});
+	if (!_loopAvailable) {
+		_loopToggle->hide();
+	}
+	updateLoopState(_delegate->playbackControlsLoopEnabled());
+	_loopToggle->setClickedCallback([=] {
+		_delegate->playbackControlsLoopToggled();
+		updateLoopState(_delegate->playbackControlsLoopEnabled());
 	});
 
 	_volumeController->setValue(_delegate->playbackControlsCurrentVolume());
@@ -330,6 +340,12 @@ void PlaybackControls::setInFullScreen(bool inFullScreen) {
 	}
 }
 
+void PlaybackControls::updateLoopState(bool enabled) {
+	_loopToggle->setIconOverride(
+		enabled ? &st::mediaviewLoopEnabledIcon : &st::mediaviewLoopDisabledIcon,
+		enabled ? &st::mediaviewLoopEnabledIconOver : &st::mediaviewLoopDisabledIconOver);
+}
+
 void PlaybackControls::resizeEvent(QResizeEvent *e) {
 	const auto textSkip = st::mediaviewPlayProgressSkip;
 	const auto textLeft = st::mediaviewPlayProgressLeft;
@@ -353,6 +369,10 @@ void PlaybackControls::resizeEvent(QResizeEvent *e) {
 	_pictureInPicture->moveToRight(right, st::mediaviewButtonsTop);
 	right += _pictureInPicture->width() + st::mediaviewFullScreenButtonSkip;
 	_fullScreenToggle->moveToRight(right, st::mediaviewButtonsTop);
+	right += _fullScreenToggle->width() + st::mediaviewPipButtonSkip;
+	if (_loopAvailable) {
+		_loopToggle->moveToRight(right, st::mediaviewButtonsTop);
+	}
 
 	updateDownloadProgressPosition();
 
@@ -408,6 +428,7 @@ bool PlaybackControls::dragging() const {
 		|| (_speedToggle && _speedToggle->isOver())
 		|| _fullScreenToggle->isOver()
 		|| _pictureInPicture->isOver()
+		|| _loopToggle->isOver()
 		|| hasMenu();
 }
 

@@ -76,6 +76,14 @@ mediaviewFullScreenButton: IconButton(mediaviewPipButton) {
 	icon: icon {{ "player/player_fullscreen", mediaviewPlaybackIconFg }};
 	iconOver: icon {{ "player/player_fullscreen", mediaviewPlaybackIconFgOver }};
 }
+mediaviewLoopEnabledIcon: icon {{ "player/player_repeat_single", mediaviewTextLinkFg }};
+mediaviewLoopEnabledIconOver: icon {{ "player/player_repeat_single", mediaviewTextLinkFg }};
+mediaviewLoopDisabledIcon: icon {{ "player/player_repeat", mediaviewPlaybackIconFg }};
+mediaviewLoopDisabledIconOver: icon {{ "player/player_repeat", mediaviewPlaybackIconFgOver }};
+mediaviewLoopButton: IconButton(mediaviewPipButton) {
+	icon: mediaviewLoopEnabledIcon;
+	iconOver: mediaviewLoopEnabledIconOver;
+}
 mediaviewFullScreenOutIcon: icon {{ "player/player_minimize", mediaviewPlaybackIconFg }};
 mediaviewFullScreenOutIconOver: icon {{ "player/player_minimize", mediaviewPlaybackIconFgOver }};
 
