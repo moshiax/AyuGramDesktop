@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/mime_type.h"
 #include "data/data_changes.h"
 #include "data/data_document.h"
+#include "data/data_histories.h"
 #include "data/data_message_reactions.h"
 #include "data/data_peer.h"
 #include "data/data_secret_chat.h"
@@ -1373,6 +1374,9 @@ void SecretWidget::saveState(not_null<SecretMemento*> memento) {
 }
 
 void SecretWidget::restoreState(not_null<SecretMemento*> memento) {
+	if (_history->unreadMark()) {
+		session().data().histories().changeDialogUnreadMark(_history, false);
+	}
 	_inner->restoreState(memento->list());
 	if (const auto highlight = memento->highlightId()) {
 		const auto item = session().data().message(
