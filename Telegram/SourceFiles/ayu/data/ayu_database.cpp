@@ -222,4 +222,24 @@ bool hasRevisions(ID userId, ID dialogId, ID messageId) {
 	}
 }
 
+std::vector<RegexFilter> getAllRegexFilters() {
+	return storage.get_all<RegexFilter>();
+}
+
+std::vector<RegexFilterGlobalExclusion> getAllFiltersExclusions() {
+	return storage.get_all<RegexFilterGlobalExclusion>();
+}
+
+void addRegexFilter(const RegexFilter &filter) {
+	storage.replace(filter);
+}
+
+void deleteFilter(const std::vector<char> &id) {
+	storage.remove_all<RegexFilter>(where(c(&RegexFilter::id) == id));
+}
+
+void deleteExclusionsByFilterId(const std::vector<char> &id) {
+	storage.remove_all<RegexFilterGlobalExclusion>(where(c(&RegexFilterGlobalExclusion::filterId) == id));
+}
+
 }

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_element.h"
 
+#include "ayu/features/filters/filters_controller.h"
+
 #include "api/api_chat_invite.h"
 #include "history/view/history_view_service_message.h"
 #include "history/view/history_view_message.h"
@@ -715,7 +717,9 @@ bool Element::isHiddenByGroup() const {
 }
 
 bool Element::isHidden() const {
-	return isMessageHidden(data()) || isHiddenByGroup();
+	return isMessageHidden(data())
+		|| FiltersController::filtered(data())
+		|| isHiddenByGroup();
 }
 
 void Element::overrideMedia(std::unique_ptr<Media> media) {

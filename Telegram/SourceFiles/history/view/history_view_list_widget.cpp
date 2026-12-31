@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_list_widget.h"
 
+#include "ayu/features/filters/filters_cache_controller.h"
+
 #include "base/unixtime.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/qt/qt_common_adapters.h"
@@ -350,6 +352,15 @@ ListWidget::ListWidget(
 		if (const auto view = viewForItem(item)) {
 			view->itemDataChanged();
 		}
+	}, lifetime());
+	FiltersCacheController::updates() | rpl::start_with_next([=] {
+		crl::on_main(this, [=] {
+			for (const auto &view : _items) {
+				view->setPendingResize();
+			}
+			const auto old = _slice;
+			refreshRows(old);
+		});
 	}, lifetime());
 
 	session().downloaderTaskFinished(

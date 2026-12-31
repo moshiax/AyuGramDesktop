@@ -7,6 +7,7 @@
 #pragma once
 
 #include <string>
+#include <optional>
 
 #define ID long long
 

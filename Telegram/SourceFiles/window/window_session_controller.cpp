@@ -2591,6 +2591,9 @@ void SessionController::openDocument(
 bool SessionController::openSharedStory(HistoryItem *item) {
 	if (const auto media = item ? item->media() : nullptr) {
 		if (const auto storyId = media->storyId()) {
+			if (AyuSettings::getInstance().disableStories) {
+				return true;
+			}
 			const auto story = session().data().stories().lookup(storyId);
 			if (story) {
 				_window->openInMediaView(::Media::View::OpenRequest(
@@ -2610,6 +2613,9 @@ bool SessionController::openFakeItemStory(
 	if (peerIsChat(fakeItemId.peer)
 		|| !IsStoryMsgId(fakeItemId.msg)) {
 		return false;
+	}
+	if (AyuSettings::getInstance().disableStories) {
+		return true;
 	}
 	const auto maybeStory = session().data().stories().lookup({
 		fakeItemId.peer,
@@ -2919,6 +2925,9 @@ void SessionController::openPeerStory(
 		not_null<PeerData*> peer,
 		StoryId storyId,
 		Data::StoriesContext context) {
+	if (AyuSettings::getInstance().disableStories) {
+		return;
+	}
 	using namespace Media::View;
 	using namespace Data;
 
@@ -2938,6 +2947,9 @@ void SessionController::openPeerStory(
 void SessionController::openPeerStories(
 		PeerId peerId,
 		std::optional<Data::StorySourcesList> list) {
+	if (AyuSettings::getInstance().disableStories) {
+		return;
+	}
 	using namespace Media::View;
 	using namespace Data;
 

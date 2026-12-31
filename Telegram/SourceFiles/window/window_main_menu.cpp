@@ -764,7 +764,8 @@ void MainMenu::setupMenu() {
 			wrap->toggle(!settings->disableStories, anim::type::instant);
 		} else {
 			wrap->toggle(false, anim::type::instant);
-			if (!stories->archiveCountKnown(selfId)) {
+			if (!settings->disableStories
+				&& !stories->archiveCountKnown(selfId)) {
 				stories->archiveLoadMore(selfId);
 				wrap->toggleOn(stories->archiveChanged(
 				) | rpl::filter(

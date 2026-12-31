@@ -45,5 +45,7 @@ QString getMediaDC(not_null<HistoryItem*> message);
 
 int getScheduleTime(int64 sumSize);
 
+QString filterZalgo(const QString &text);
+
 void searchById(ID userId, Main::Session *session, bool retry, const Callback &callback);
 void searchById(ID userId, Main::Session *session, const Callback &callback);

@@ -31,6 +31,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "window/notifications_manager.h"
 
+#include "ayu/ayu_settings.h"
+#include "ayu/utils/telegram_helpers.h"
+
 namespace {
 
 using UpdateFlag = Data::PeerUpdate::Flag;
@@ -103,7 +106,11 @@ void ChannelData::setPhoto(const MTPChatPhoto &photo) {
 void ChannelData::setName(
 		const QString &newName,
 		const QString &newUsername) {
-	updateNameDelayed(newName.isEmpty() ? name() : newName, {}, newUsername);
+	auto filteredName = newName;
+	if (AyuSettings::getInstance().filterZalgo) {
+		filteredName = filterZalgo(filteredName);
+	}
+	updateNameDelayed(filteredName.isEmpty() ? name() : filteredName, {}, newUsername);
 }
 
 void ChannelData::setUsername(const QString &username) {

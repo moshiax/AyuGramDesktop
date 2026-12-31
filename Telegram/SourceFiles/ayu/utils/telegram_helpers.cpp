@@ -8,9 +8,9 @@
 
 #include <functional>
 #include <QTimer>
+#include <QRegularExpression>
 
 #include "apiwrap.h"
-#include "api/api_text_entities.h"
 
 #include "lang_auto.h"
 #include "ayu/ayu_worker.h"
@@ -23,7 +23,6 @@
 #include "data/data_peer_id.h"
 #include "data/data_photo.h"
 #include "data/data_user.h"
-#include "inline_bots/inline_bot_result.h"
 
 #include "data/data_document.h"
 #include "data/data_session.h"
@@ -37,6 +36,13 @@
 
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
+
+namespace {
+
+const auto kZalgoPattern = QStringLiteral(
+	"\\p{Mn}{3,}|[\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}\\x{200E}\\x{200F}\\x{061C}]");
+
+} // namespace
 
 // https://github.com/AyuGram/AyuGram4AX/blob/rewrite/TMessagesProj/src/main/java/com/radolyn/ayugram/AyuConstants.java
 std::unordered_set<ID> ayugram_channels = {
@@ -523,180 +529,27 @@ int getScheduleTime(int64 sumSize) {
 	return time;
 }
 
-void resolveUser(ID userId, const QString &username, Main::Session *session, const Callback &callback) {
-	auto normalized = username.trimmed().toLower();
-	if (normalized.isEmpty()) {
-		callback(QString(), nullptr);
-		return;
-	}
-	normalized = normalized.startsWith("@") ? normalized.mid(1) : normalized;
+QString filterZalgo(const QString &text) {
+	static const auto regex = QRegularExpression(
+		kZalgoPattern,
+		QRegularExpression::UseUnicodePropertiesOption);
 
-	if (normalized.isEmpty()) {
-		callback(QString(), nullptr);
-		return;
+	auto match = regex.match(text);
+	if (!match.hasMatch()) {
+		return text;
 	}
 
-	session->api().request(MTPcontacts_ResolveUsername(
-		MTP_string(normalized)
-	)).done([=](const MTPcontacts_ResolvedPeer &result)
-	{
-		Expects(result.type() == mtpc_contacts_resolvedPeer);
-
-		auto &data = result.c_contacts_resolvedPeer();
-		session->data().processUsers(data.vusers());
-		session->data().processChats(data.vchats());
-		const auto peer = session->data().peerLoaded(
-			peerFromMTP(data.vpeer()));
-		if (const auto user = peer ? peer->asUser() : nullptr) {
-			if (user->id.value == userId) {
-				callback(normalized, user);
-				return;
-			}
-		}
-
-		callback(normalized, nullptr);
-	}).fail([=]
-	{
-		callback(QString(), nullptr);
-	}).send();
-}
-
-void searchUser(ID userId, Main::Session *session, bool searchUserFlag, bool cache, const Callback &callback) {
-	if (!session) {
-		callback(QString(), nullptr);
-		return;
+	QString output;
+	output.reserve(text.size());
+	int lastEnd = 0;
+	for (auto it = regex.globalMatch(text); it.hasNext();) {
+		match = it.next();
+		output.append(text.mid(lastEnd, match.capturedStart() - lastEnd));
+		output.append(QString(match.capturedLength(), QChar(0x2060)));
+		lastEnd = match.capturedEnd();
 	}
-
-	const auto botId = 1696868284;
-	const auto bot = session->data().userLoaded(botId);
-
-	if (!bot) {
-		if (searchUserFlag) {
-			resolveUser(botId,
-						"tgdb_bot",
-						session,
-						[=](const QString &title, UserData *data)
-						{
-							searchUser(userId, session, false, false, callback);
-						});
-		} else {
-			callback(QString(), nullptr);
-		}
-		return;
-	}
-
-	session->api().request(MTPmessages_GetInlineBotResults(
-		MTP_flags(0),
-		bot->inputUser,
-		MTP_inputPeerEmpty(),
-		MTPInputGeoPoint(),
-		MTP_string(QString::number(userId)),
-		MTP_string("")
-	)).done([=](const MTPmessages_BotResults &result)
-	{
-		if (result.type() != mtpc_messages_botResults) {
-			callback(QString(), nullptr);
-			return;
-		}
-		auto &d = result.c_messages_botResults();
-		session->data().processUsers(d.vusers());
-
-		auto &v = d.vresults().v;
-		auto queryId = d.vquery_id().v;
-
-		auto added = 0;
-		for (const auto &res : v) {
-			const auto message = res.match(
-				[&](const MTPDbotInlineResult &data)
-				{
-					return &data.vsend_message();
-				},
-				[&](const MTPDbotInlineMediaResult &data)
-				{
-					return &data.vsend_message();
-				});
-
-			const auto text = message->match(
-				[&](const MTPDbotInlineMessageMediaAuto &data)
-				{
-					return QString();
-				},
-				[&](const MTPDbotInlineMessageText &data)
-				{
-					return qs(data.vmessage());
-				},
-				[&](const MTPDbotInlineMessageMediaGeo &data)
-				{
-					return QString();
-				},
-				[&](const MTPDbotInlineMessageMediaVenue &data)
-				{
-					return QString();
-				},
-				[&](const MTPDbotInlineMessageMediaContact &data)
-				{
-					return QString();
-				},
-				[&](const MTPDbotInlineMessageMediaInvoice &data)
-				{
-					return QString();
-				},
-				[&](const MTPDbotInlineMessageMediaWebPage &data)
-				{
-					return QString();
-				});
-
-			if (text.isEmpty()) {
-				continue;
-			}
-
-			ID id = 0; // 🆔
-			QString title; // 🏷
-			QString username; // 📧
-
-			for (const auto &line : text.split('\n')) {
-				if (line.startsWith("🆔")) {
-					id = line.mid(line.indexOf(':') + 1).toLongLong();
-				} else if (line.startsWith("🏷")) {
-					title = line.mid(line.indexOf(':') + 1);
-				} else if (line.startsWith("📧")) {
-					username = line.mid(line.indexOf(':') + 1);
-				}
-			}
-
-			if (id == 0) {
-				continue;
-			}
-
-			if (id != userId) {
-				continue;
-			}
-
-			if (!username.isEmpty()) {
-				resolveUser(id,
-							username,
-							session,
-							[=](const QString &titleInner, UserData *data)
-							{
-								if (data) {
-									callback(titleInner, data);
-								} else {
-									callback(title, nullptr);
-								}
-							});
-				return;
-			}
-
-			if (!title.isEmpty()) {
-				callback(title, nullptr);
-			}
-		}
-
-		callback(QString(), nullptr);
-	}).fail([=]
-	{
-		callback(QString(), nullptr);
-	}).handleAllErrors().send();
+	output.append(text.mid(lastEnd));
+	return output;
 }
 
 void searchById(ID userId, Main::Session *session, bool retry, const Callback &callback) {
@@ -711,22 +564,11 @@ void searchById(ID userId, Main::Session *session, bool retry, const Callback &c
 		return;
 	}
 
-	searchUser(userId,
-			   session,
-			   true,
-			   true,
-			   [=](const QString &title, UserData *data)
-			   {
-				   if (data && data->accessHash()) {
-					   callback(title, data);
-				   } else {
-					   if (retry) {
-						   searchById(0x100000000 + userId, session, false, callback);
-					   } else {
-						   callback(QString(), nullptr);
-					   }
-				   }
-			   });
+	if (retry) {
+		searchById(0x100000000 + userId, session, false, callback);
+		return;
+	}
+	callback(QString(), nullptr);
 }
 
 void searchById(ID userId, Main::Session *session, const Callback &callback) {

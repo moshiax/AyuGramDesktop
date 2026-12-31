@@ -22,6 +22,13 @@ struct ShotConfig
 	bool showBackground = true;
 	bool showDate;
 	bool showReactions;
+	std::optional<QImage> selectedThemeBackground;
+	bool selectedThemeBackgroundTiled = false;
+};
+
+struct ThemeBackground final {
+	QImage image;
+	bool tiled = false;
 };
 
 enum RenderPart
@@ -63,6 +70,8 @@ rpl::producer<Data::CloudTheme> themeChosen();
 
 void setPalette(style::palette &palette);
 rpl::producer<style::palette> paletteChosen();
+void setThemeBackground(QImage image, bool tiled);
+rpl::producer<ThemeBackground> themeBackgroundChosen();
 
 // util
 QColor makeDefaultBackgroundColor();

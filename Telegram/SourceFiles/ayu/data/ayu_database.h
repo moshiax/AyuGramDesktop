@@ -16,4 +16,10 @@ void addEditedMessage(const EditedMessage &message);
 std::vector<EditedMessage> getEditedMessages(ID userId, ID dialogId, ID messageId);
 bool hasRevisions(ID userId, ID dialogId, ID messageId);
 
+std::vector<RegexFilter> getAllRegexFilters();
+std::vector<RegexFilterGlobalExclusion> getAllFiltersExclusions();
+void addRegexFilter(const RegexFilter &filter);
+void deleteFilter(const std::vector<char> &id);
+void deleteExclusionsByFilterId(const std::vector<char> &id);
+
 }

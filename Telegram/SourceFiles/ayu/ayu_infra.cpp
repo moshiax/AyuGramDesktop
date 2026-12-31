@@ -6,25 +6,12 @@
 // Copyright @Radolyn, 2024
 #include "ayu_infra.h"
 
-#include "ayu_lang.h"
 #include "ayu_worker.h"
 #include "ayu/ayu_fonts.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/data/ayu_database.h"
-#include "lang/lang_instance.h"
 
 namespace AyuInfra {
-
-void initLang() {
-	QString langPackBaseId = Lang::GetInstance().baseId();
-	QString langPackId = Lang::GetInstance().id();
-	if (langPackId.isEmpty()) {
-		LOG(("Lang ID not found! Re-use old language pack..."));
-		return;
-	}
-	CustomLangPack::initInstance();
-	CustomLangPack::currentInstance()->fetchCustomLangPack(langPackId, langPackBaseId);
-}
 
 void initFonts() {
 	auto settings = &AyuSettings::getInstance();
@@ -42,7 +29,6 @@ void initWorker() {
 }
 
 void init() {
-	initLang();
 	initDatabase();
 	initFonts();
 	initWorker();

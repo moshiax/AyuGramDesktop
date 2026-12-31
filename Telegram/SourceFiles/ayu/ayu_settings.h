@@ -10,6 +10,9 @@
 #include "ayu/libs/json_ext.hpp"
 #include "rpl/producer.h"
 
+#include <vector>
+#include <algorithm>
+
 namespace AyuSettings {
 
 class AyuGramSettings
@@ -30,9 +33,16 @@ public:
 	bool saveMessagesHistory;
 
 	bool hideFromBlocked;
+	bool filtersEnabled = false;
+	bool filtersEnabledInChats = false;
+	std::vector<long long> shadowBanIds;
+	[[nodiscard]] bool isShadowBanned(long long id) const {
+		return std::find(shadowBanIds.begin(), shadowBanIds.end(), id) != shadowBanIds.end();
+	}
 
 	bool disableAds;
 	bool disableStories;
+	bool filterZalgo;
 	bool disableCustomBackgrounds;
 	bool collapseSimilarChannels;
 	bool hideSimilarChannels;
@@ -91,9 +101,12 @@ public:
 	void set_saveMessagesHistory(bool val);
 
 	void set_hideFromBlocked(bool val);
+	void set_filtersEnabled(bool val);
+	void set_filtersEnabledInChats(bool val);
 
 	void set_disableAds(bool val);
 	void set_disableStories(bool val);
+	void set_filterZalgo(bool val);
 	void set_disableCustomBackgrounds(bool val);
 	void set_collapseSimilarChannels(bool val);
 	void set_hideSimilarChannels(bool val);
@@ -150,8 +163,12 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
 	saveDeletedMessages,
 	saveMessagesHistory,
 	hideFromBlocked,
+	filtersEnabled,
+	filtersEnabledInChats,
+	shadowBanIds,
 	disableAds,
 	disableStories,
+	filterZalgo,
 	disableCustomBackgrounds,
 	collapseSimilarChannels,
 	hideSimilarChannels,

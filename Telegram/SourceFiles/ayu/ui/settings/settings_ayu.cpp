@@ -6,6 +6,9 @@
 // Copyright @Radolyn, 2024
 #include "settings_ayu.h"
 #include "ayu/ayu_settings.h"
+#include "ayu/data/ayu_database.h"
+#include "ayu/features/filters/filters_cache_controller.h"
+#include "ayu/ui/boxes/edit_regex_filter.h"
 #include "ayu/ui/boxes/edit_deleted_mark.h"
 #include "ayu/ui/boxes/edit_edited_mark.h"
 #include "ayu/ui/boxes/font_selector.h"
@@ -31,6 +34,7 @@
 #include "ui/painter.h"
 #include "ui/vertical_list.h"
 #include "ui/boxes/single_choice_box.h"
+#include "ui/boxes/confirm_box.h"
 #include "ui/text/text_utilities.h"
 #include "ui/toast/toast.h"
 #include "ui/widgets/buttons.h"
@@ -567,6 +571,64 @@ void SetupMessageFilters(not_null<Ui::VerticalLayout*> container) {
 	auto settings = &AyuSettings::getInstance();
 
 	AddSubsectionTitle(container, tr::ayu_RegexFilters());
+	AddButtonWithIcon(container, tr::ayu_RegexFiltersEnable(), st::settingsButtonNoIcon
+	)->toggleOn(rpl::single(settings->filtersEnabled))->toggledValue(
+	) | rpl::filter([=](bool enabled) { return enabled != settings->filtersEnabled; })
+	| start_with_next([=](bool enabled) {
+		settings->set_filtersEnabled(enabled);
+		AyuSettings::save();
+		FiltersCacheController::rebuildCache();
+		FiltersCacheController::fireUpdate();
+	}, container->lifetime());
+
+	AddButtonWithIcon(container, tr::ayu_RegexFiltersEnableSharedInChats(), st::settingsButtonNoIcon
+	)->toggleOn(rpl::single(settings->filtersEnabledInChats))->toggledValue(
+	) | rpl::filter([=](bool enabled) { return enabled != settings->filtersEnabledInChats; })
+	| start_with_next([=](bool enabled) {
+		settings->set_filtersEnabledInChats(enabled);
+		AyuSettings::save();
+		FiltersCacheController::rebuildCache();
+		FiltersCacheController::fireUpdate();
+	}, container->lifetime());
+
+	const auto addFilterButton = container->add(object_ptr<Ui::SettingsButton>(
+		container,
+		tr::ayu_RegexFiltersAdd(),
+		st::settingsButtonNoIcon));
+	const auto filterList = container->add(
+		object_ptr<Ui::VerticalLayout>(container));
+	const auto refreshFilterList = [=](auto &&refresh) -> void {
+		filterList->clear();
+		for (const auto &filter : AyuDatabase::getAllRegexFilters()) {
+			const auto label = QString::fromUtf8(filter.text.c_str());
+			const auto filterId = filter.id;
+			filterList->add(object_ptr<Ui::SettingsButton>(
+				filterList,
+				rpl::single(label),
+				st::settingsButtonNoIcon))->setClickedCallback([=] {
+					Ui::show(Ui::MakeConfirmBox({
+						.text = tr::ayu_RegexFiltersDeletePrompt(),
+						.confirmed = [=](Fn<void()> &&close) {
+							AyuDatabase::deleteFilter(filterId);
+							AyuDatabase::deleteExclusionsByFilterId(filterId);
+							FiltersCacheController::rebuildCache();
+							FiltersCacheController::fireUpdate();
+							refresh(refresh);
+							close();
+						},
+					}));
+				});
+		}
+	};
+	refreshFilterList(refreshFilterList);
+	addFilterButton->setClickedCallback([=] {
+		auto box = Box<EditRegexFilterBox>();
+		box->boxClosing() | rpl::start_with_next(
+			[=] { refreshFilterList(refreshFilterList); },
+			container->lifetime());
+		Ui::show(std::move(box));
+	});
+
 
 	AddButtonWithIcon(
 		container,
@@ -584,11 +646,14 @@ void SetupMessageFilters(not_null<Ui::VerticalLayout*> container) {
 		{
 			settings->set_hideFromBlocked(enabled);
 			AyuSettings::save();
+			FiltersCacheController::fireUpdate();
 		},
 		container->lifetime());
 }
 
-void SetupQoLToggles(not_null<Ui::VerticalLayout*> container) {
+void SetupQoLToggles(
+		not_null<Ui::VerticalLayout*> container,
+		not_null<Window::SessionController*> controller) {
 	auto settings = &AyuSettings::getInstance();
 
 	AddSubsectionTitle(container, tr::ayu_QoLTogglesHeader());
@@ -609,6 +674,31 @@ void SetupQoLToggles(not_null<Ui::VerticalLayout*> container) {
 		{
 			settings->set_disableAds(enabled);
 			AyuSettings::save();
+		},
+		container->lifetime());
+
+	AddButtonWithIcon(
+		container,
+		tr::ayu_FilterZalgo(),
+		st::settingsButtonNoIcon
+	)->toggleOn(
+		rpl::single(settings->filterZalgo)
+	)->toggledValue(
+	) | rpl::filter(
+		[=](bool enabled)
+		{
+			return (enabled != settings->filterZalgo);
+		}) | start_with_next(
+		[=](bool enabled)
+		{
+			settings->set_filterZalgo(enabled);
+			AyuSettings::save();
+			controller->show(Ui::MakeConfirmBox({
+				.text = tr::lng_settings_need_restart(),
+				.confirmed = [] { Core::Restart(); },
+				.confirmText = tr::lng_settings_restart_now(),
+				.cancelText = tr::lng_settings_restart_later(),
+			}));
 		},
 		container->lifetime());
 
@@ -1368,7 +1458,7 @@ void SetupAyuGramSettings(not_null<Ui::VerticalLayout*> container,
 	AddDivider(container);
 
 	AddSkip(container);
-	SetupQoLToggles(container);
+	SetupQoLToggles(container, controller);
 	AddSkip(container);
 
 	AddDivider(container);

@@ -5203,6 +5203,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_KeepAliveService" = "AyuGram Push Service";
 "ayu_DisableAds" = "Disable Ads";
 "ayu_DisableStories" = "Disable Stories";
+"ayu_FilterZalgo" = "Filter Zalgo";
 "ayu_DisableCustomBackgrounds" = "Disable Custom Backgrounds";
 "ayu_DisableNotificationsDelay" = "Disable Notify Delay";
 "ayu_DisableWebAutoLogin" = "Disable web auto login";
@@ -5267,6 +5268,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_FiltersHideFromBlockedNote" = "Message filters were enabled.";
 "ayu_RegexFiltersEnableSharedInChats" = "Enable Shared Filters in Chats";
 "ayu_RegexFiltersAdd" = "Add Filter";
+"ayu_RegexFiltersDeletePrompt" = "Delete this filter?";
 "ayu_RegexFiltersEdit" = "Edit Filter";
 "ayu_RegexFiltersPlaceholder" = "Expression";
 "ayu_EnableExpression" = "Enable expression";

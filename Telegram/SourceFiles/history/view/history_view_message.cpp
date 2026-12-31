@@ -3044,6 +3044,11 @@ bool Message::isSignedAuthorElided() const {
 }
 
 bool Message::embedReactionsInBottomInfo() const {
+	if (AyuFeatures::MessageShot::isTakingShot()
+		&& AyuFeatures::MessageShot::ignoreRender(
+			AyuFeatures::MessageShot::RenderPart::Date)) {
+		return false;
+	}
 	const auto item = data();
 	const auto user = item->history()->peer->asUser();
 	if (!user

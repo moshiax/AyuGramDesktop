@@ -354,7 +354,9 @@ void ColorsPalette::selectCustom(not_null<const Scheme*> scheme) {
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 		box->setTitle(tr::lng_settings_theme_accent_title());
 		box->setWidth(editor->width());
-	}));
+	}), AyuFeatures::MessageShot::isChoosingTheme()
+		? Ui::LayerOption::KeepOther
+		: Ui::LayerOption::CloseOther);
 }
 
 rpl::producer<QColor> ColorsPalette::selected() const {
@@ -1299,15 +1301,37 @@ void SetupDefaultThemes(
 
 	const auto updateMessageShotPalette = [=](const QString &path)
 	{
-		const Data::CloudTheme theme;
-		if (const auto preview = PreviewFromFile(QByteArray(), path, theme)) {
+		if (path.isEmpty()) {
+			auto palette = style::palette();
+			PreparePaletteCallback(
+				false,
+				AyuFeatures::MessageShot::getSelectedColorFromDefault()
+			)(palette);
+			AyuFeatures::MessageShot::setPalette(palette);
+			AyuFeatures::MessageShot::setThemeBackground(QImage(), false);
+			return;
+		}
+		auto preview = std::make_unique<Preview>();
+		preview->object.pathAbsolute = path;
+		if (LoadFromFile(
+				path,
+				&preview->instance,
+				&preview->instance.cached,
+				&preview->object.content,
+				ColorizerForTheme(path))) {
 			AyuFeatures::MessageShot::setPalette(preview->instance.palette);
+			AyuFeatures::MessageShot::setThemeBackground(
+				preview->instance.background,
+				preview->instance.tiled);
 		}
 	};
 
 	const auto chosen = [] {
 		if (AyuFeatures::MessageShot::isChoosingTheme()) {
-			return AyuFeatures::MessageShot::getSelectedFromDefault();
+			const auto selected = AyuFeatures::MessageShot::getSelectedFromDefault();
+			if (selected != Type(-1)) {
+				return selected;
+			}
 		}
 
 		const auto &object = Background()->themeObject();
@@ -1318,6 +1342,9 @@ void SetupDefaultThemes(
 			if (object.pathAbsolute == scheme.path) {
 				return scheme.type;
 			}
+		}
+		if (object.pathAbsolute.isEmpty()) {
+			return Type::Default;
 		}
 		return Type(-1);
 	};

@@ -16,19 +16,23 @@
 #include "main/main_domain.h"
 #include "main/main_session.h"
 
+#include <mutex>
+
 namespace AyuWorker {
 
 std::unordered_map<ID, bool> state;
+std::mutex stateMutex;
 
 void markAsOnline(not_null<Main::Session*> session) {
+	std::lock_guard lock(stateMutex);
 	state[session->userId().bare] = true;
 }
 
 void lateInit() {
+	std::lock_guard lock(stateMutex);
 	for (const auto &[index, account] : Core::App().domain().accounts()) {
 		if (const auto session = account->maybeSession()) {
-			const auto id = session->userId().bare;
-			state[id] = true;
+			state.try_emplace(session->userId().bare, true);
 		}
 	}
 }
@@ -38,7 +42,11 @@ void runOnce() {
 		return;
 	}
 
-	if (state.empty()) {
+	const auto empty = [&] {
+		std::lock_guard lock(stateMutex);
+		return state.empty();
+	}();
+	if (empty) {
 		lateInit();
 	}
 
@@ -53,15 +61,22 @@ void runOnce() {
 	for (const auto &[index, account] : Core::App().domain().accounts()) {
 		if (const auto session = account->maybeSession()) {
 			const auto id = session->userId().bare;
-			if (!state.contains(id)) {
-				state[id] = true; // newly added account, I suppose
-			}
-
-			if (invalidateAll || state[id] || session->user()->lastseen().isOnline(t)) {
+			const auto isOnline = session->user()->lastseen().isOnline(t);
+			const auto shouldUpdate = [&] {
+				std::lock_guard lock(stateMutex);
+				const auto i = state.try_emplace(id, true).first;
+				const auto result = invalidateAll
+					|| i->second
+					|| isOnline;
+				if (result) {
+					i->second = false;
+				}
+				return result;
+			}();
+			if (shouldUpdate) {
 				session->api().request(MTPaccount_UpdateStatus(
 					MTP_bool(true)
 				)).send();
-				state[id] = false;
 
 				DEBUG_LOG(("[AyuGram] Sent offline for account with uid %1, invalidate %2").arg(id).arg(invalidateAll));
 			}
@@ -69,8 +84,8 @@ void runOnce() {
 	}
 }
 
-[[noreturn]] void loop() {
-	while (true) {
+void loop() {
+	while (!Core::Quitting()) {
 		runOnce();
 		std::this_thread::sleep_for(std::chrono::seconds(3));
 	}

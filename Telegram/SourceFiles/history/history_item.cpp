@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
+#include "ayu/features/filters/filters_controller.h"
 #include "ayu/features/messageshot/message_shot.h"
 #include "ayu/utils/telegram_helpers.h"
 
@@ -3144,18 +3145,31 @@ FullReplyTo HistoryItem::replyTo() const {
 }
 
 void HistoryItem::setText(const TextWithEntities &textWithEntities) {
-	for (const auto &entity : textWithEntities.entities) {
-		auto type = entity.type();
-		if (type == EntityType::Url
-			|| type == EntityType::CustomUrl
-			|| type == EntityType::Email) {
-			_flags |= MessageFlag::HasTextLinks;
-			break;
+	const auto markTextLinks = [this](const TextWithEntities &text) {
+		for (const auto &entity : text.entities) {
+			const auto type = entity.type();
+			if (type == EntityType::Url
+				|| type == EntityType::CustomUrl
+				|| type == EntityType::Email) {
+				_flags |= MessageFlag::HasTextLinks;
+				break;
+			}
 		}
+	};
+	if (!AyuSettings::getInstance().filterZalgo) {
+		markTextLinks(textWithEntities);
+		setTextValue((_media && _media->consumeMessageText(textWithEntities))
+			? TextWithEntities()
+			: std::move(textWithEntities));
+		return;
 	}
-	setTextValue((_media && _media->consumeMessageText(textWithEntities))
+
+	auto text = textWithEntities;
+	text.text = filterZalgo(text.text);
+	markTextLinks(text);
+	setTextValue((_media && _media->consumeMessageText(text))
 		? TextWithEntities()
-		: std::move(textWithEntities));
+		: std::move(text));
 }
 
 void HistoryItem::setTextValue(TextWithEntities text, bool force) {
@@ -3270,6 +3284,9 @@ TextWithEntities HistoryItem::notificationText(
 }
 
 ItemPreview HistoryItem::toPreview(ToPreviewOptions options) const {
+	if (FiltersController::filtered(const_cast<HistoryItem*>(this))) {
+		return {};
+	}
 	if (isService()) {
 		const_cast<HistoryItem*>(this)->resolveDependent();
 

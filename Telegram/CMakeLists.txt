@@ -102,8 +102,6 @@ set(ayugram_files
         ayu/ayu_state.h
         ayu/ayu_settings.cpp
         ayu/ayu_settings.h
-        ayu/ayu_lang.cpp
-        ayu/ayu_lang.h
         ayu/ayu_infra.cpp
         ayu/ayu_infra.h
         ayu/ayu_constants.h
@@ -122,6 +120,8 @@ set(ayugram_files
         ayu/ui/settings/icon_picker.h
         ayu/ui/settings/settings_ayu.cpp
         ayu/ui/settings/settings_ayu.h
+        ayu/ui/boxes/edit_regex_filter.cpp
+        ayu/ui/boxes/edit_regex_filter.h
         ayu/ui/context_menu/context_menu.cpp
         ayu/ui/context_menu/context_menu.h
         ayu/ui/context_menu/menu_item_subtext.cpp
@@ -154,6 +154,12 @@ set(ayugram_files
         ayu/features/streamer_mode/streamer_mode.h
         ayu/features/messageshot/message_shot.cpp
         ayu/features/messageshot/message_shot.h
+        ayu/features/filters/filters_controller.cpp
+        ayu/features/filters/filters_controller.h
+        ayu/features/filters/filters_cache_controller.cpp
+        ayu/features/filters/filters_cache_controller.h
+        ayu/features/filters/filters_utils.cpp
+        ayu/features/filters/filters_utils.h
         ayu/data/messages_storage.cpp
         ayu/data/messages_storage.h
         ayu/data/entities.h
@@ -1902,6 +1908,38 @@ if (WIN32)
 endif()
 
 target_prepare_qrc(Telegram)
+
+if (WIN32 AND DESKTOP_APP_EXTERNAL_RCC)
+	get_target_property(telegram_sources Telegram SOURCES)
+	set(telegram_rcc_names)
+	foreach (entry IN LISTS telegram_sources)
+		if ("${entry}" MATCHES "\\.qrc$")
+			get_filename_component(rcc_name "${entry}" NAME_WE)
+			list(APPEND telegram_rcc_names "${rcc_name}")
+		endif()
+	endforeach()
+	set(telegram_rcc_directories "${CMAKE_BINARY_DIR}/external_rcc")
+	if (CMAKE_CONFIGURATION_TYPES)
+		foreach (configuration IN LISTS CMAKE_CONFIGURATION_TYPES)
+			list(APPEND telegram_rcc_directories
+				"${output_folder}/${configuration}/resources")
+		endforeach()
+	else()
+		list(APPEND telegram_rcc_directories "${output_folder}/resources")
+	endif()
+	foreach (directory IN LISTS telegram_rcc_directories)
+		if (NOT IS_DIRECTORY "${directory}")
+			continue()
+		endif()
+		file(GLOB existing_rcc_files "${directory}/*.rcc")
+		foreach (resource IN LISTS existing_rcc_files)
+			get_filename_component(rcc_name "${resource}" NAME_WE)
+			if (NOT rcc_name IN_LIST telegram_rcc_names)
+				file(REMOVE "${resource}")
+			endif()
+		endforeach()
+	endforeach()
+endif()
 
 if (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT build_macstore AND NOT build_winstore)
     add_executable(Updater WIN32)

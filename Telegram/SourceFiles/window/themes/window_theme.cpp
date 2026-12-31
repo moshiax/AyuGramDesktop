@@ -247,12 +247,18 @@ enum class LoadResult {
 };
 
 LoadResult loadBackgroundFromFile(zlib::FileToRead &file, const char *filename, QByteArray *outBackground) {
-	*outBackground = file.readFileContent(filename, zlib::kCaseInsensitive, kThemeBackgroundSizeLimit);
-	if (file.error() == UNZ_OK) {
-		return LoadResult::Loaded;
-	} else if (file.error() == UNZ_END_OF_LIST_OF_FILE) {
+	const auto located = file.locateFile(
+		filename,
+		zlib::kCaseInsensitive);
+	if (located == UNZ_END_OF_LIST_OF_FILE) {
 		file.clearError();
 		return LoadResult::NotFound;
+	} else if (located != UNZ_OK) {
+		return LoadResult::Failed;
+	}
+	*outBackground = file.readCurrentFileContent(kThemeBackgroundSizeLimit);
+	if (file.error() == UNZ_OK) {
+		return LoadResult::Loaded;
 	}
 	LOG(("Theme Error: could not read '%1' in the theme file.").arg(filename));
 	return LoadResult::Failed;

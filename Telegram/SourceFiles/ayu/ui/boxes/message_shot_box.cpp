@@ -65,6 +65,24 @@ void MessageShotBox::setupContent() {
 		const auto image = AyuFeatures::MessageShot::Make(this, _config);
 		imageView->setImage(image);
 	};
+	AyuFeatures::MessageShot::paletteChosen(
+	) | rpl::start_with_next([=](const style::palette &palette) {
+		_selectedPalette->load(palette.save());
+		_config.st = std::make_shared<Ui::ChatStyle>(
+			_selectedPalette.get());
+		updatePreview();
+	}, content->lifetime());
+	AyuFeatures::MessageShot::themeBackgroundChosen(
+	) | rpl::start_with_next([=](
+			AyuFeatures::MessageShot::ThemeBackground background) {
+		if (background.image.isNull()) {
+			_config.selectedThemeBackground.reset();
+		} else {
+			_config.selectedThemeBackground = std::move(background.image);
+		}
+		_config.selectedThemeBackgroundTiled = background.tiled;
+		updatePreview();
+	}, content->lifetime());
 
 	auto selectedTheme =
 		content->lifetime().make_state<rpl::variable<QString>>(tr::ayu_MessageShotThemeDefault(tr::now));

@@ -30,6 +30,7 @@
 #include "ui/effects/path_shift_gradient.h"
 #include "ui/layers/box_content.h"
 #include "window/themes/window_theme.h"
+#include "window/section_widget.h"
 
 namespace AyuFeatures::MessageShot {
 
@@ -48,6 +49,7 @@ bool choosingTheme = false;
 
 rpl::event_stream<Data::CloudTheme> themeChosenStream;
 rpl::event_stream<style::palette> paletteChosenStream;
+rpl::event_stream<ThemeBackground> themeBackgroundChosenStream;
 
 void setShotConfig(ShotConfig &config) {
 	MessageShot::config = &config;
@@ -148,6 +150,17 @@ rpl::producer<style::palette> paletteChosen() {
 	return paletteChosenStream.events();
 }
 
+void setThemeBackground(QImage image, bool tiled) {
+	themeBackgroundChosenStream.fire({
+		.image = std::move(image),
+		.tiled = tiled,
+	});
+}
+
+rpl::producer<ThemeBackground> themeBackgroundChosen() {
+	return themeBackgroundChosenStream.events();
+}
+
 class MessageShotDelegate final : public HistoryView::DefaultElementDelegate
 {
 public:
@@ -221,9 +234,11 @@ QImage removeEmptySpaceAround(const QImage &original) {
 	int maxX = 0;
 	int maxY = 0;
 
-	for (int x = 0; x < original.width(); ++x) {
-		for (int y = 0; y < original.height(); ++y) {
-			if (qAlpha(original.pixel(x, y)) != 0) {
+	for (int y = 0; y < original.height(); ++y) {
+		const auto line = reinterpret_cast<const QRgb*>(
+			original.constScanLine(y));
+		for (int x = 0; x < original.width(); ++x) {
+			if (qAlpha(line[x]) != 0) {
 				minX = std::min(minX, x);
 				minY = std::min(minY, y);
 				maxX = std::max(maxX, x);
@@ -271,6 +286,7 @@ QColor makeDefaultBackgroundColor() {
 QImage Make(not_null<QWidget*> box, const ShotConfig &config) {
 	const auto controller = config.controller;
 	const auto st = config.st;
+	const auto theme = controller->currentChatTheme();
 	auto messages = config.messages;
 
 	if (messages.empty()) {
@@ -375,7 +391,7 @@ QImage Make(not_null<QWidget*> box, const ShotConfig &config) {
 
 		const auto rect = QRect(0, y, width, view->height());
 
-		auto context = controller->defaultChatTheme()->preparePaintContext(
+		auto context = theme->preparePaintContext(
 			st.get(),
 			viewport,
 			rect,
@@ -432,9 +448,28 @@ QImage Make(not_null<QWidget*> box, const ShotConfig &config) {
 	}
 
 	auto newResult = QImage(result.size(), QImage::Format_ARGB32_Premultiplied);
-	newResult.fill(makeDefaultBackgroundColor());
+	newResult.fill(Qt::transparent);
 
 	Painter painter(&newResult);
+	if (config.selectedThemeBackground) {
+		const auto &background = *config.selectedThemeBackground;
+		if (background.isNull()) {
+			newResult.fill(makeDefaultBackgroundColor());
+		} else if (config.selectedThemeBackgroundTiled) {
+			painter.fillRect(newResult.rect(), QBrush(background));
+		} else {
+			const auto rects = Ui::ComputeChatBackgroundRects(
+				newResult.size(),
+				background.size());
+			painter.drawImage(rects.to, background, rects.from);
+		}
+	} else {
+		Window::SectionWidget::PaintBackground(
+			painter,
+			theme,
+			newResult.size(),
+			newResult.rect());
+	}
 	painter.drawImage(0, 0, result);
 
 	return newResult;

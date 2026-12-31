@@ -201,6 +201,7 @@ AyuGramSettings::AyuGramSettings() {
 	// ~ QoL toggles
 	disableAds = true;
 	disableStories = false;
+	filterZalgo = false;
 	disableCustomBackgrounds = true;
 	collapseSimilarChannels = true;
 	hideSimilarChannels = false;
@@ -315,12 +316,24 @@ void AyuGramSettings::set_hideFromBlocked(bool val) {
 	hideFromBlocked = val;
 }
 
+void AyuGramSettings::set_filtersEnabled(bool val) {
+	filtersEnabled = val;
+}
+
+void AyuGramSettings::set_filtersEnabledInChats(bool val) {
+	filtersEnabledInChats = val;
+}
+
 void AyuGramSettings::set_disableAds(bool val) {
 	disableAds = val;
 }
 
 void AyuGramSettings::set_disableStories(bool val) {
 	disableStories = val;
+}
+
+void AyuGramSettings::set_filterZalgo(bool val) {
+	filterZalgo = val;
 }
 
 void AyuGramSettings::set_disableCustomBackgrounds(bool val) {
