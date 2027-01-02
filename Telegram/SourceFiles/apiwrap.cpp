@@ -943,6 +943,9 @@ void ApiWrap::requestMoreDialogs(Data::Folder *folder) {
 				data.vdialogs().v,
 				count);
 		});
+		if (!folder && firstLoad) {
+			_initialDialogsFirstPageLoaded = true;
+		}
 
 		if (!folder
 			&& (!_dialogsLoadState || !_dialogsLoadState->listReceived)) {
@@ -3744,6 +3747,7 @@ void ApiWrap::sendMessage(MessageToSend &&message) {
 	const auto history = message.action.history;
 	const auto peer = history->peer;
 	if (const auto secret = peer->asSecretChat()) {
+		const auto silent = ShouldSendSilent(peer, message.action.options);
 		sendAction(message.action);
 		if (message.action.clearDraft) {
 			history->clearLocalDraft(MsgId());
@@ -3773,7 +3777,8 @@ void ApiWrap::sendMessage(MessageToSend &&message) {
 				_session->secretChats().sendText(
 					secret,
 					sending,
-					base::take(replyTo));
+					base::take(replyTo),
+					silent);
 			}
 		}
 		return;

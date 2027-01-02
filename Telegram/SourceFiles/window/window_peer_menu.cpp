@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/pin_messages_box.h"
 #include "boxes/premium_limits_box.h"
 #include "boxes/report_messages_box.h"
+#include "boxes/secret_chat_ttl_box.h"
 #include "boxes/peers/add_bot_to_chat_box.h"
 #include "boxes/peers/add_participants_box.h"
 #include "boxes/peers/edit_forum_topic_box.h"
@@ -878,6 +879,16 @@ void Filler::addTranslate() {
 }
 
 void Filler::addReport() {
+	if (const auto secretChat = _peer->asSecretChat()) {
+		if (_topic || !SecretChats::CanReportSpam(secretChat)) {
+			return;
+		}
+		const auto controller = _controller;
+		_addAction(tr::lng_report_spam(tr::now), [=] {
+			SecretChats::ShowReportSecretChatBox(controller, secretChat);
+		}, &st::menuIconReport);
+		return;
+	}
 	const auto chat = _peer->asChat();
 	const auto channel = _peer->asChannel();
 	if (_topic
@@ -1368,6 +1379,22 @@ void Filler::fillContextMenuActions() {
 
 void Filler::fillHistoryActions() {
 	addToggleMuteSubmenu(true);
+	if (const auto secret = _peer->asSecretChat();
+		secret && secret->state() == SecretChatState::Ready) {
+		const auto ttl = secret->messagesTTL();
+		const auto text = tr::lng_secret_chat_ttl_title(tr::now)
+			+ '\t'
+			+ (ttl
+				? Ui::FormatTTL(ttl)
+				: tr::lng_secret_chat_ttl_off(tr::now));
+		const auto show = _controller->uiShow();
+		_addAction(text, [=] {
+			const auto set = [=](TimeId period) {
+				secret->session().secretChats().setTTL(secret, period);
+			};
+			show->showBox(Box(SecretChatTtlBox, ttl, set));
+		}, &st::menuIconTTL);
+	}
 	addInfo();
 	addViewAsTopics();
 	addStoryArchive();

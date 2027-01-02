@@ -18,6 +18,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace {
 
+constexpr auto kMaxTtlDays = 365;
+
 [[nodiscard]] not_null<Ui::VerticalDrumPicker*> CreateWheel(
 		not_null<Ui::RpWidget*> parent,
 		int count,
@@ -59,6 +61,11 @@ void SecretChatTtlBox(
 			box,
 			st::historyMessagesTTLPickerHeight));
 
+	const auto days = CreateWheel(
+		content,
+		kMaxTtlDays + 1,
+		std::min(int(current / 86400), kMaxTtlDays),
+		u"d"_q);
 	const auto hours = CreateWheel(
 		content,
 		24,
@@ -74,13 +81,14 @@ void SecretChatTtlBox(
 	content->sizeValue(
 	) | rpl::on_next(
 		[=](const QSize &s) {
-		const auto third = s.width() / 3;
-		hours->setGeometry(0, 0, third, s.height());
-		minutes->setGeometry(third, 0, third, s.height());
+		const auto quarter = s.width() / 4;
+		days->setGeometry(0, 0, quarter, s.height());
+		hours->setGeometry(quarter, 0, quarter, s.height());
+		minutes->setGeometry(2 * quarter, 0, quarter, s.height());
 		seconds->setGeometry(
-			2 * third,
+			3 * quarter,
 			0,
-			s.width() - 2 * third,
+			s.width() - 3 * quarter,
 			s.height());
 	},
 		content->lifetime());
@@ -107,10 +115,13 @@ void SecretChatTtlBox(
 
 	struct State {
 		Ui::VerticalDrumPicker *active = nullptr;
+		Ui::VerticalDrumPicker *keyboard = nullptr;
 	};
 	const auto state = box->lifetime().make_state<State>();
 	const auto pickerAt = [=](int x) {
-		return (x < minutes->x())
+		return (x < hours->x())
+			? days
+			: (x < minutes->x())
 			? hours
 			: (x < seconds->x())
 			? minutes
@@ -126,6 +137,7 @@ void SecretChatTtlBox(
 		} else if (type == QEvent::MouseButtonPress) {
 			const auto m = static_cast<QMouseEvent*>(e.get());
 			state->active = pickerAt(int(m->position().x()));
+			state->keyboard = state->active;
 			state->active->handleMouseEvent(m);
 		} else if (type == QEvent::MouseMove
 			|| type == QEvent::MouseButtonRelease) {
@@ -144,7 +156,10 @@ void SecretChatTtlBox(
 		box,
 		[=](not_null<QEvent*> e) {
 		if (e->type() == QEvent::KeyPress) {
-			hours->handleKeyEvent(
+			const auto picker = state->keyboard
+				? state->keyboard
+				: days.get();
+			picker->handleKeyEvent(
 				static_cast<QKeyEvent*>(
 				e.get()));
 		}
@@ -154,7 +169,8 @@ void SecretChatTtlBox(
 	box->addButton(
 		tr::lng_settings_save(),
 		[=] {
-		const auto ttl = hours->index() * 3600
+		const auto ttl = days->index() * 86400
+			+ hours->index() * 3600
 			+ minutes->index() * 60
 			+ seconds->index();
 		const auto onstack = save;

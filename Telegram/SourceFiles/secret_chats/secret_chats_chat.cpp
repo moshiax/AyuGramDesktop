@@ -40,6 +40,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/details/storage_secret_chat_log.h"
 #include "ui/text/format_values.h"
 
+#include <limits>
+
 namespace SecretChats {
 
 using NotifyLayerAction = SecretApi::MTPDdecryptedMessageActionNotifyLayer;
@@ -47,6 +49,12 @@ using NotifyLayerAction = SecretApi::MTPDdecryptedMessageActionNotifyLayer;
 namespace {
 
 using ChatHelpers::kMaxInboundTtl;
+
+[[nodiscard]] TimeId TtlDeadline(TimeId now, int32 ttl) {
+	const auto sum = int64(now) + int64(ttl);
+	const auto maximum = int64(std::numeric_limits<TimeId>::max());
+	return TimeId(std::min(sum, maximum));
+}
 
 [[nodiscard]] QString ReadViaBotName(const QByteArray &name) {
 	return (name.size() <= 32) ? qs(name) : QString();
@@ -77,6 +85,60 @@ constexpr auto kSeenRandomIdsLimit = 8192;
 constexpr auto kMaxParkedEnvelopes = 64;
 constexpr auto kMaxUnknownKeyParked = 16;
 constexpr auto kMaxInboundTextLength = 64 * 1024;
+
+struct UnsupportedInboundMeta {
+	uint64 randomId = 0;
+	int32 ttl = 0;
+	bool hasTtl = false;
+	bool service = false;
+};
+
+[[nodiscard]] UnsupportedInboundMeta ReadUnsupportedInboundMeta(
+		const QByteArray &object) {
+	if (object.isEmpty() || (object.size() % int(sizeof(mtpPrime)))) {
+		return {};
+	}
+	auto from = reinterpret_cast<const mtpPrime*>(object.constData());
+	const auto end = from + (object.size() / int(sizeof(mtpPrime)));
+	const auto type = *from++;
+	if (type == SecretApi::mtpc_decryptedMessageService
+		|| type == SecretApi::mtpc_decryptedMessageService8) {
+		return { .service = true };
+	}
+	auto flags = MTPint();
+	auto randomId = MTPlong();
+	auto ttl = MTPint();
+	if (type == SecretApi::mtpc_decryptedMessage
+		|| type == SecretApi::mtpc_decryptedMessage46) {
+		if (!flags.read(from, end) || !randomId.read(from, end)) {
+			return {};
+		}
+		const auto hasTtl = ttl.read(from, end);
+		return {
+			.randomId = uint64(randomId.v),
+			.ttl = hasTtl ? ttl.v : 0,
+			.hasTtl = hasTtl,
+		};
+	}
+	if (type == SecretApi::mtpc_decryptedMessage23) {
+		if (!randomId.read(from, end)) {
+			return {};
+		}
+		const auto hasTtl = ttl.read(from, end);
+		return {
+			.randomId = uint64(randomId.v),
+			.ttl = hasTtl ? ttl.v : 0,
+			.hasTtl = hasTtl,
+		};
+	}
+	if (type == SecretApi::mtpc_decryptedMessage8) {
+		if (!randomId.read(from, end)) {
+			return {};
+		}
+		return { .randomId = uint64(randomId.v) };
+	}
+	return {};
+}
 
 constexpr auto kMinTtlCheckDelay = crl::time(1000);
 constexpr auto kMaxTtlCheckDelay = crl::time(24 * 60 * 60 * 1000);
@@ -620,13 +682,16 @@ void Chat::becomeReady() {
 	processParked();
 }
 
-void Chat::sendNotifyLayer() {
-	sendServiceAction(
+bool Chat::sendNotifyLayer() {
+	return sendServiceAction(
 		SecretApi::MTP_decryptedMessageActionNotifyLayer(
 			MTP_int(SecretApi::details::kCurrentLayer)));
 }
 
-void Chat::sendText(const TextWithEntities &text, MsgId replyTo) {
+void Chat::sendText(
+		const TextWithEntities &text,
+		MsgId replyTo,
+		bool silent) {
 	Expects(_state.state == State::Ready);
 
 	const auto randomId = allocateRandomId();
@@ -643,12 +708,14 @@ void Chat::sendText(const TextWithEntities &text, MsgId replyTo) {
 		text.text,
 		entities,
 		QString(),
-		replyToRandomId);
+		replyToRandomId,
+		silent);
 
 	using Flag = SecretApi::MTPDdecryptedMessage::Flag;
 	const auto message = SecretApi::MTP_decryptedMessage(
 		MTP_flags(
 			(entities.isEmpty() ? Flag(0) : Flag::f_entities)
+			| (silent ? Flag::f_silent : Flag(0))
 			| (replyToRandomId
 				? Flag::f_reply_to_random_id
 				: Flag(
@@ -667,6 +734,7 @@ void Chat::sendText(const TextWithEntities &text, MsgId replyTo) {
 		.seq = seq,
 		.randomId = randomId,
 		.msgId = msgId,
+		.silent = silent,
 		.wrapper = std::move(wrapper),
 	});
 }
@@ -674,7 +742,8 @@ void Chat::sendText(const TextWithEntities &text, MsgId replyTo) {
 void Chat::sendSticker(
 		not_null<DocumentData*> document,
 		const SecretApi::MTPDecryptedMessageMedia &media,
-		MsgId replyTo) {
+		MsgId replyTo,
+		bool silent) {
 	Expects(_state.state == State::Ready);
 
 	const auto randomId = allocateRandomId();
@@ -686,6 +755,7 @@ void Chat::sendSticker(
 		.msgId = msgId,
 		.randomId = randomId,
 		.out = true,
+		.silent = silent,
 		.ttl = _state.ttl,
 		.date = date,
 		.mediaTl = SerializeMedia(media),
@@ -701,6 +771,7 @@ void Chat::sendSticker(
 				.id = MsgId(msgId),
 				.flags = NewMessageFlags(_peer)
 					| MessageFlag::HasFromId
+					| (silent ? MessageFlag::Silent : MessageFlag())
 					| (itemReplyTo
 						? MessageFlag::HasReplyInfo
 						: MessageFlag()),
@@ -716,6 +787,7 @@ void Chat::sendSticker(
 	const auto message = SecretApi::MTP_decryptedMessage(
 		MTP_flags(
 			Flag::f_media
+			| (silent ? Flag::f_silent : Flag(0))
 			| (replyToRandomId
 				? Flag::f_reply_to_random_id
 				: Flag(
@@ -734,6 +806,7 @@ void Chat::sendSticker(
 		.seq = seq,
 		.randomId = randomId,
 		.msgId = msgId,
+		.silent = silent,
 		.wrapper = std::move(wrapper),
 	});
 }
@@ -1007,7 +1080,9 @@ void Chat::sendOp(const OutboxOp &op) {
 		};
 		history->sendRequestId = _api.request(
 			MTPmessages_SendEncryptedFile(
-				MTP_flags(0),
+				MTP_flags(op.silent
+					? MTPmessages_SendEncryptedFile::Flag::f_silent
+					: MTPmessages_SendEncryptedFile::Flag(0)),
 				inputChat(),
 				MTP_long(randomId),
 				MTP_bytes(data),
@@ -1027,7 +1102,9 @@ void Chat::sendOp(const OutboxOp &op) {
 			history->sendRequestId
 		).send()
 		: _api.request(MTPmessages_SendEncrypted(
-			MTP_flags(MTPmessages_SendEncrypted::Flag(0)),
+			MTP_flags(op.silent
+				? MTPmessages_SendEncrypted::Flag::f_silent
+				: MTPmessages_SendEncrypted::Flag(0)),
 			inputChat(),
 			MTP_long(randomId),
 			MTP_bytes(data)
@@ -1288,6 +1365,12 @@ void Chat::maybeDropOldKey() {
 	if (_state.oldKey.isEmpty() || !_state.pendingInbound.empty()) {
 		return;
 	}
+	const auto oldKeyOutSeqNo = std::max(
+		0,
+		_state.outSeqNo - _state.keyOutCount);
+	if (_state.hisInSeqNo < oldKeyOutSeqNo) {
+		return;
+	}
 	LOG(("SecretChats Info: dropped the old key in chat %1."
 		).arg(_state.rawId));
 	WipeAndClear(_state.oldKey);
@@ -1357,9 +1440,12 @@ void Chat::handleDecrypted(
 			("SecretChats Error: could not parse a message in "
 				"chat %1."
 			).arg(_state.rawId));
-		sendNotifyLayer();
+		if (!_unparsableLayerNotified) {
+			_unparsableLayerNotified = sendNotifyLayer();
+		}
 		return;
 	}
+	_unparsableLayerNotified = false;
 	const auto &fields = wrapper.c_decryptedMessageLayer();
 	const auto randomBytes = fields.vrandom_bytes().v.size();
 	const auto layer = fields.vlayer().v;
@@ -1583,6 +1669,27 @@ void Chat::applyInbound(const PendingInbound &message) {
 	if (!parsed.read(from, end)) {
 		LOG(("SecretChats Error: could not parse content in chat %1."
 			).arg(_state.rawId));
+		const auto meta = ReadUnsupportedInboundMeta(message.object);
+		if (meta.service) {
+			return;
+		}
+		if (meta.randomId && !rememberRandomId(meta.randomId)) {
+			return;
+		}
+		addTextMessage(
+			++_state.lastMsgId,
+			meta.randomId,
+			false,
+			true,
+			std::clamp(meta.hasTtl ? meta.ttl : _state.ttl, 0, kMaxInboundTtl),
+			message.date,
+			tr::lng_message_unsupported(
+				tr::now,
+				lt_link,
+				u"https://desktop.telegram.org"_q),
+			{},
+			QString(),
+			0);
 		return;
 	}
 	parsed.match([&](const SecretApi::MTPDdecryptedMessage &data) {
@@ -1595,7 +1702,8 @@ void Chat::applyInbound(const PendingInbound &message) {
 			ReadViaBotName(data.vvia_bot_name().value_or_empty()),
 			data.vmedia(),
 			data.vgrouped_id().value_or_empty(),
-			data.vreply_to_random_id().value_or_empty());
+			data.vreply_to_random_id().value_or_empty(),
+			data.is_silent());
 	}, [&](const SecretApi::MTPDdecryptedMessage46 &data) {
 		applyInboundMessage(
 			message,
@@ -1651,7 +1759,8 @@ void Chat::applyInboundMessage(
 		const QString &viaBotName,
 		const SecretApi::MTPDecryptedMessageMedia *media,
 		uint64 groupedId,
-		uint64 replyToRandomId) {
+		uint64 replyToRandomId,
+		bool silent) {
 	if (text.size() > kMaxInboundTextLength) {
 		LOG(("SecretChats Error: dropped an over-long message in "
 			"chat %1."
@@ -1672,7 +1781,8 @@ void Chat::applyInboundMessage(
 			text,
 			entities,
 			viaBotName,
-			replyToRandomId);
+			replyToRandomId,
+			silent);
 	} else {
 		applyInboundMedia(
 			message,
@@ -1683,7 +1793,8 @@ void Chat::applyInboundMessage(
 			viaBotName,
 			*media,
 			groupedId,
-			replyToRandomId);
+			replyToRandomId,
+			silent);
 	}
 }
 
@@ -1694,7 +1805,8 @@ void Chat::applyInboundText(
 		const QString &text,
 		const QVector<SecretApi::MTPMessageEntity> &entities,
 		const QString &viaBotName,
-		uint64 replyToRandomId) {
+		uint64 replyToRandomId,
+		bool silent) {
 	if (text.isEmpty()) {
 		return;
 	} else if (!rememberRandomId(randomId)) {
@@ -1713,7 +1825,8 @@ void Chat::applyInboundText(
 		text,
 		entities,
 		viaBotName,
-		replyToRandomId);
+		replyToRandomId,
+		silent);
 }
 
 void Chat::addTextMessage(
@@ -1726,13 +1839,15 @@ void Chat::addTextMessage(
 		const QString &text,
 		const QVector<SecretApi::MTPMessageEntity> &entities,
 		const QString &viaBotName,
-		uint64 replyToRandomId) {
+		uint64 replyToRandomId,
+		bool silent) {
 	rememberItem(randomId, msgId);
 	_history.push_back({
 		.msgId = msgId,
 		.randomId = randomId,
 		.out = out,
 		.unread = unread,
+		.silent = silent,
 		.ttl = ttl,
 		.date = date,
 		.text = text,
@@ -1751,6 +1866,7 @@ void Chat::addTextMessage(
 		{
 			.id = MsgId(msgId),
 			.flags = MessageFlag::HasFromId
+				| (silent ? MessageFlag::Silent : MessageFlag())
 				| (replyTo
 					? MessageFlag::HasReplyInfo
 					: MessageFlag())
@@ -1829,7 +1945,7 @@ void Chat::loadHistoryRecords() {
 
 void Chat::indexRandomIds() {
 	for (const auto &record : _history) {
-		if (record.ttlChange || record.screenshot) {
+		if (!record.randomId || record.ttlChange || record.screenshot) {
 			continue;
 		}
 		_randomIdToMsgId[record.randomId] = record.msgId;
@@ -1854,6 +1970,9 @@ HistoryItem *Chat::createMaterializedItem(const HistoryRecord &record) {
 				.id = MsgId(record.msgId),
 				.flags = MessageFlag::Local
 					| MessageFlag::HasFromId
+					| (record.silent
+						? MessageFlag::Silent
+						: MessageFlag())
 					| (replyTo
 						? MessageFlag::HasReplyInfo
 						: MessageFlag())
@@ -2106,7 +2225,9 @@ void Chat::outboxLogClear() {
 }
 
 void Chat::rememberItem(uint64 randomId, int64 msgId) {
-	_randomIdToMsgId[randomId] = msgId;
+	if (randomId) {
+		_randomIdToMsgId[randomId] = msgId;
+	}
 }
 
 void Chat::startDestroyCountdown(HistoryRecord &record, TimeId destroyAt) {
@@ -2127,7 +2248,8 @@ HistoryItem *Chat::itemByRandomId(uint64 randomId) const {
 }
 
 bool Chat::rememberRandomId(uint64 randomId) {
-	if (_seenRandomIds.contains(randomId)
+	if (!randomId
+		|| _seenRandomIds.contains(randomId)
 		|| _olderSeenRandomIds.contains(randomId)) {
 		return false;
 	}
@@ -2260,6 +2382,14 @@ bool Chat::isCovered(const HistoryRecord &record) const {
 	return media && CoveredMedia(*media, record.ttl);
 }
 
+bool Chat::countdownOnOpen(const HistoryRecord &record) const {
+	if (record.ttl <= 0 || record.mediaTl.isEmpty()) {
+		return false;
+	}
+	const auto media = ParseMedia(record.mediaTl);
+	return media && CountdownOnOpen(*media, record.ttl);
+}
+
 void Chat::scrubRecordMedia(const HistoryRecord &record) {
 	if (!record.file.valid()) {
 		return;
@@ -2323,7 +2453,9 @@ void Chat::openTimedMedia(MsgId msgId) {
 		|| i->mediaTl.isEmpty()) {
 		return;
 	}
-	startDestroyCountdown(*i, base::unixtime::now() + i->ttl);
+	startDestroyCountdown(
+		*i,
+		TtlDeadline(base::unixtime::now(), i->ttl));
 	logUpdate(*i);
 	if (_state.state == State::Ready) {
 		sendServiceAction(
@@ -2345,7 +2477,7 @@ void Chat::applyContentRead(const QVector<MTPlong> &randomIds) {
 			&& i->out
 			&& i->ttl > 0
 			&& !i->destroyAt) {
-			startDestroyCountdown(*i, now + i->ttl);
+			startDestroyCountdown(*i, TtlDeadline(now, i->ttl));
 			logUpdate(*i);
 		}
 	}
@@ -2363,10 +2495,10 @@ void Chat::readUpToDate(TimeId maxDate, MsgId tillId) {
 			if (!record.ttlChange
 				&& record.ttl > 0
 				&& !record.destroyAt
-				&& !isCovered(record)) {
+				&& !countdownOnOpen(record)) {
 				startDestroyCountdown(
 					record,
-					now + record.ttl);
+					TtlDeadline(now, record.ttl));
 			}
 			updates.push_back({
 				.type = Storage::details::SecretChatLogOp::
@@ -2420,8 +2552,8 @@ void Chat::applyMessagesRead(TimeId maxDate) {
 		if (!record.ttlChange
 			&& record.ttl > 0
 			&& !record.destroyAt
-			&& !isCovered(record)) {
-			startDestroyCountdown(record, now + record.ttl);
+			&& !countdownOnOpen(record)) {
+			startDestroyCountdown(record, TtlDeadline(now, record.ttl));
 			logUpdate(record);
 		}
 	}

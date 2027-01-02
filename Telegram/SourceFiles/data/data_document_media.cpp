@@ -458,6 +458,9 @@ void DocumentMedia::GenerateGoodThumbnail(
 			if (const auto active = document->activeMediaView()) {
 				active->setGoodThumbnail(result);
 			}
+			if (document->isSecretFile()) {
+				return;
+			}
 			document->owner().cache().put(
 				document->goodThumbnailCacheKey(),
 				Storage::Cache::Database::TaggedValue{

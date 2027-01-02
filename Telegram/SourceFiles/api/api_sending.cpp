@@ -204,7 +204,8 @@ void SendExistingDocument(
 			message.textWithTags,
 			(message.action.replyTo.messageId.peer == peer->id
 				? message.action.replyTo.messageId.msg
-				: MsgId()));
+				: MsgId()),
+			ShouldSendSilent(peer, message.action.options));
 		return;
 	}
 	const auto inputMedia = [=] {

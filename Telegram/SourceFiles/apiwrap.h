@@ -173,6 +173,9 @@ public:
 	void requestMoreBlockedByDateDialogs();
 	void requestMoreDialogsIfNeeded();
 	rpl::producer<bool> dialogsLoadMayBlockByDate() const;
+	[[nodiscard]] rpl::producer<bool> initialDialogsFirstPageLoaded() const {
+		return _initialDialogsFirstPageLoaded.value();
+	}
 	rpl::producer<bool> dialogsLoadBlockedByDate() const;
 
 	void requestWallPaper(
@@ -646,6 +649,7 @@ private:
 	base::flat_set<SharedMediaRequest> _sharedMediaRequests;
 
 	std::unique_ptr<DialogsLoadState> _dialogsLoadState;
+	rpl::variable<bool> _initialDialogsFirstPageLoaded = false;
 	TimeId _dialogsLoadTill = 0;
 	rpl::variable<bool> _dialogsLoadMayBlockByDate = false;
 	rpl::variable<bool> _dialogsLoadBlockedByDate = false;

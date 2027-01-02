@@ -30,6 +30,7 @@ enum class StateFlag : qint32 {
 enum class OpFlag : qint32 {
 	Service = (1 << 0),
 	Sent = (1 << 1),
+	Silent = (1 << 2),
 };
 
 enum class RecordFlag : qint32 {
@@ -37,6 +38,7 @@ enum class RecordFlag : qint32 {
 	Unread = (1 << 1),
 	TtlChange = (1 << 2),
 	Screenshot = (1 << 3),
+	Silent = (1 << 4),
 };
 
 enum class NotifyFlag : qint32 {
@@ -520,6 +522,8 @@ QByteArray SerializeRecord(const HistoryRecord &record) {
 			<< ((record.out ? qint32(RecordFlag::Out) : 0)
 				| (record.unread ? qint32(
 					RecordFlag::Unread) : 0)
+				| (record.silent ? qint32(
+					RecordFlag::Silent) : 0)
 				| (record.ttlChange ? qint32(
 					RecordFlag::TtlChange) : 0)
 				| (record.screenshot ? qint32(
@@ -584,6 +588,7 @@ std::optional<HistoryRecord> DeserializeRecord(const QByteArray &payload) {
 	}
 	result.out = (flags & qint32(RecordFlag::Out)) != 0;
 	result.unread = (flags & qint32(RecordFlag::Unread)) != 0;
+	result.silent = (flags & qint32(RecordFlag::Silent)) != 0;
 	result.ttlChange = (flags & qint32(RecordFlag::TtlChange)) != 0;
 	result.screenshot = (flags & qint32(RecordFlag::Screenshot)) != 0;
 	result.file = {
@@ -609,7 +614,8 @@ QByteArray SerializeOutboxOp(const OutboxOp &op) {
 			<< quint64(op.randomId)
 			<< qint64(op.msgId)
 			<< ((op.service ? qint32(OpFlag::Service) : 0)
-				| (op.sent ? qint32(OpFlag::Sent) : 0))
+				| (op.sent ? qint32(OpFlag::Sent) : 0)
+				| (op.silent ? qint32(OpFlag::Silent) : 0))
 			<< op.wrapper
 			<< qint32(op.file.kind)
 			<< quint64(op.file.id)
@@ -653,6 +659,7 @@ std::optional<OutboxOp> DeserializeOutboxOp(const QByteArray &payload) {
 		return std::nullopt;
 	}
 	result.service = (opFlags & qint32(OpFlag::Service)) != 0;
+	result.silent = (opFlags & qint32(OpFlag::Silent)) != 0;
 	result.sent = (opFlags & qint32(OpFlag::Sent)) != 0;
 	result.file.kind = (kind >= 0
 		&& kind <= qint32(

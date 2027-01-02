@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "secret_chats/secret_chats_media.h"
 
+#include "base/openssl_help.h"
 #include "base/random.h"
 #include "data/stickers/data_stickers_set.h"
 #include "data/data_document.h"
@@ -22,6 +23,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/image/image_prepare.h"
 
 #include <QtCore/QBuffer>
+#include <QtCore/QByteArrayView>
+#include <QtGui/QImageReader>
+#include <QtGui/QImageWriter>
+#include <algorithm>
+#include <gsl/gsl>
 
 namespace SecretChats {
 
@@ -34,6 +40,27 @@ QString BoundedMediaCaption(const QString &caption) {
 		kMaxMediaCaptionLength - int(last.isHighSurrogate()));
 }
 
+QByteArray EncodePhotoJpeg(
+		const QImage &image,
+		int quality,
+		bool progressive) {
+	auto pixels = QImage(
+		image.constBits(),
+		image.width(),
+		image.height(),
+		image.bytesPerLine(),
+		image.format());
+	if (image.colorCount()) {
+		pixels.setColorTable(image.colorTable());
+	}
+	auto bytes = QByteArray();
+	auto buffer = QBuffer(&bytes);
+	auto writer = QImageWriter(&buffer, "JPEG");
+	writer.setQuality(quality);
+	writer.setProgressiveScanWrite(progressive);
+	return writer.write(pixels) ? bytes : QByteArray();
+}
+
 namespace {
 
 constexpr auto kMaxInlineThumbSize = 128 * 1024;
@@ -41,6 +68,54 @@ constexpr auto kMaxDimension = 10'000;
 constexpr auto kThumbSide = 90;
 constexpr auto kThumbQuality = 55;
 constexpr auto kMaxThumbDecodeSide = 320;
+constexpr auto kMaxThumbDecodeArea
+	= 4 * kMaxThumbDecodeSide * kMaxThumbDecodeSide;
+
+void WipeUnsharedImagePixels(QImage &image) {
+	if (image.isNull() || !image.isDetached()) {
+		return;
+	}
+	OPENSSL_cleanse(image.bits(), size_t(image.sizeInBytes()));
+}
+
+[[nodiscard]] QImage ReadThumb(const QByteArray &bytes) {
+	if (QByteArrayView(bytes).mid(4, 4) == "ftyp") {
+		return {};
+	}
+	auto content = bytes;
+	auto buffer = QBuffer(&content);
+	auto reader = QImageReader(&buffer);
+	const auto format = reader.format().toLower();
+	if (format == "svg" || format == "svgz") {
+		return {};
+	}
+	const auto size = reader.size();
+	if (size.width() <= 0
+		|| size.height() <= 0
+		|| (qint64(size.width()) * size.height() > kMaxThumbDecodeArea)) {
+		return {};
+	}
+	reader.setAutoTransform(true);
+	const auto scaled = (size.width() > kMaxThumbDecodeSide
+		|| size.height() > kMaxThumbDecodeSide)
+		? size.scaled(
+			{ kMaxThumbDecodeSide, kMaxThumbDecodeSide },
+			Qt::KeepAspectRatio)
+		: size;
+	reader.setScaledSize(scaled);
+	auto image = reader.read();
+	if (!image.isNull()
+		&& (image.width() > kMaxThumbDecodeSide
+			|| image.height() > kMaxThumbDecodeSide)) {
+		auto result = image.scaled(
+			{ kMaxThumbDecodeSide, kMaxThumbDecodeSide },
+			Qt::KeepAspectRatio,
+			Qt::SmoothTransformation);
+		WipeUnsharedImagePixels(image);
+		image = std::move(result);
+	}
+	return image;
+}
 
 [[nodiscard]] MTPDocumentAttribute ConvertVideo(
 		int32 duration,
@@ -197,16 +272,15 @@ struct FileFields {
 		const EnvelopeFile &file,
 		const FileFields &fields) {
 	return file.valid()
-		&& (fields.size > 0)
-		&& (fields.thumb.size() <= kMaxInlineThumbSize)
+		&& (fields.size > 0);
+}
+
+[[nodiscard]] bool ValidThumbFields(const FileFields &fields) {
+	return (fields.thumb.size() <= kMaxInlineThumbSize)
 		&& (fields.thumbW >= 0)
 		&& (fields.thumbH >= 0)
 		&& (fields.thumbW <= kMaxDimension)
-		&& (fields.thumbH <= kMaxDimension)
-		&& (fields.photoW >= 0)
-		&& (fields.photoH >= 0)
-		&& (fields.photoW <= kMaxDimension)
-		&& (fields.photoH <= kMaxDimension);
+		&& (fields.thumbH <= kMaxDimension);
 }
 
 [[nodiscard]] std::optional<MaterializedMedia> MaterializeFile(
@@ -238,17 +312,20 @@ struct FileFields {
 
 	auto inlineThumb = QByteArray();
 	auto thumbLocation = ImageWithLocation();
-	if (!fields.thumb.isEmpty()) {
+	const auto useThumb = !fields.thumb.isEmpty()
+		&& ValidThumbFields(fields);
+	if (!useThumb && !fields.thumb.isEmpty()) {
+		LOG(("SecretChats Error: dropped media thumb for %1.").arg(file.id));
+	}
+	if (useThumb
+		&& (QByteArrayView(fields.thumb).mid(4, 4) != "ftyp")) {
 		if (!Images::FromInlineBytes(fields.thumb).isNull()) {
 			inlineThumb = fields.thumb;
 		} else {
-			const auto image = Images::Read({
-				.content = fields.thumb,
-				.maxSize = {
-					kMaxThumbDecodeSide,
-					kMaxThumbDecodeSide
-				},
-			}).image;
+			auto image = ReadThumb(fields.thumb);
+			const auto wipe = gsl::finally([&] {
+				WipeUnsharedImagePixels(image);
+			});
 			if (!image.isNull()) {
 				thumbLocation = Images::FromImageInMemory(
 					image,
@@ -260,8 +337,8 @@ struct FileFields {
 
 	auto result = MaterializedMedia{ .caption = fields.caption };
 	if (fields.photo) {
-		auto photoW = fields.photoW;
-		auto photoH = fields.photoH;
+		auto photoW = std::clamp(fields.photoW, 0, kMaxDimension);
+		auto photoH = std::clamp(fields.photoH, 0, kMaxDimension);
 		if ((!photoW || !photoH) && thumbLocation.location.valid()) {
 			photoW = thumbLocation.location.width();
 			photoH = thumbLocation.location.height();
@@ -512,15 +589,20 @@ struct InlineThumb {
 };
 
 [[nodiscard]] InlineThumb MakeInlineThumb(QImage image) {
+	const auto wipe = gsl::finally([&] {
+		WipeUnsharedImagePixels(image);
+	});
 	if (image.isNull()) {
 		return {};
 	}
 	if (image.width() > kThumbSide || image.height() > kThumbSide) {
-		image = image.scaled(
+		auto scaled = image.scaled(
 			kThumbSide,
 			kThumbSide,
 			Qt::KeepAspectRatio,
 			Qt::SmoothTransformation);
+		WipeUnsharedImagePixels(image);
+		image = std::move(scaled);
 	}
 	auto bytes = QByteArray();
 	auto buffer = QBuffer(&bytes);
@@ -887,6 +969,56 @@ bool CoveredMedia(
 			&data) {
 		return byAttributes(data.vattributes().v);
 	}, [](const auto &) { return false; });
+}
+
+bool CountdownOnOpen(
+		const SecretApi::MTPDecryptedMessageMedia &media,
+		int32 ttl) {
+	if (ttl <= 0) {
+		return false;
+	} else if (CoveredMedia(media, ttl)) {
+		return true;
+	}
+	const auto byAttributes = [&](
+			const QVector<SecretApi::MTPDocumentAttribute> &attributes) {
+		auto voice = false;
+		auto video = false;
+		auto animated = false;
+		for (const auto &attribute : attributes) {
+			attribute.match([&](
+					const SecretApi::MTPDdocumentAttributeAudio &data) {
+				voice = voice || data.is_voice();
+			}, [&](const SecretApi::MTPDdocumentAttributeVideo &) {
+				video = true;
+			}, [&](const SecretApi::MTPDdocumentAttributeVideo23 &) {
+				video = true;
+			}, [&](const SecretApi::MTPDdocumentAttributeAnimated &) {
+				animated = true;
+			}, [](const auto &) {
+			});
+		}
+		return voice || (video && !animated);
+	};
+	return media.match([](
+			const SecretApi::MTPDdecryptedMessageMediaVideo &) {
+		return true;
+	}, [](const SecretApi::MTPDdecryptedMessageMediaVideo8 &) {
+		return true;
+	}, [](const SecretApi::MTPDdecryptedMessageMediaVideo23 &) {
+		return true;
+	}, [](const SecretApi::MTPDdecryptedMessageMediaAudio &) {
+		return true;
+	}, [](const SecretApi::MTPDdecryptedMessageMediaAudio8 &) {
+		return true;
+	}, [&](const SecretApi::MTPDdecryptedMessageMediaDocument &data) {
+		return byAttributes(data.vattributes().v);
+	}, [&](const SecretApi::MTPDdecryptedMessageMediaDocument46 &data) {
+		return byAttributes(data.vattributes().v);
+	}, [&](const SecretApi::MTPDdecryptedMessageMediaExternalDocument &data) {
+		return byAttributes(data.vattributes().v);
+	}, [](const auto &) {
+		return false;
+	});
 }
 
 bool MediaIsPhoto(const SecretApi::MTPDecryptedMessageMedia &media) {

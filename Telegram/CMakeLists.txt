@@ -376,8 +376,6 @@ PRIVATE
     boxes/ringtones_box.h
     boxes/secret_chat_ttl_box.cpp
     boxes/secret_chat_ttl_box.h
-    boxes/select_future_owner_box.cpp
-    boxes/select_future_owner_box.h
     boxes/self_destruction_box.cpp
     boxes/self_destruction_box.h
     boxes/send_files_box.cpp

@@ -197,8 +197,6 @@ private:
 	bool applyChange(ChatFilter &filter, ChatFilter &&updated);
 	[[nodiscard]] ChatFilter withLocalSecretPinned(
 		ChatFilter parsed) const;
-	[[nodiscard]] ChatFilter withLocalSecretPinned(
-		ChatFilter parsed) const;
 	void applyInsert(ChatFilter filter, int position);
 	void applyRemove(int position);
 

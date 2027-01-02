@@ -307,6 +307,7 @@ FullMsgId Uploader::currentUploadId() const {
 void Uploader::upload(
 		FullMsgId itemId,
 		const std::shared_ptr<FilePrepareResult> &file) {
+	const auto secret = peerIsSecretChat(itemId.peer);
 	if (file->type == SendMediaType::Photo) {
 		const auto photo = session().data().processPhoto(
 			file->photo,
@@ -334,7 +335,7 @@ void Uploader::upload(
 				active->setThumbnail(file->thumb);
 			}
 		}
-		if (!file->goodThumbnailBytes.isEmpty()) {
+		if (!secret && !file->goodThumbnailBytes.isEmpty()) {
 			document->owner().cache().putIfEmpty(
 				document->goodThumbnailCacheKey(),
 				Storage::Cache::Database::TaggedValue(

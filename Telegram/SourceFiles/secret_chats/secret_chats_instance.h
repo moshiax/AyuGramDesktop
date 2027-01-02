@@ -15,6 +15,9 @@ class DocumentData;
 class HistoryItem;
 class UserData;
 class SecretChatData;
+namespace Window {
+class SessionController;
+} // namespace Window
 struct TextWithEntities;
 struct TextWithTags;
 struct FilePrepareResult;
@@ -69,12 +72,16 @@ public:
 		Fn<void(not_null<SecretChatData*>)> done,
 		Fn<void(const QString &)> fail);
 	void discard(not_null<SecretChatData*> peer, bool deleteHistory);
+	mtpRequestId reportSpam(
+		not_null<SecretChatData*> peer,
+		Fn<void(bool)> done);
 	void deleteChat(not_null<SecretChatData*> peer, bool revokeHistory);
 
 	void sendText(
 		not_null<SecretChatData*> peer,
 		const TextWithEntities &text,
-		MsgId replyTo);
+		MsgId replyTo,
+		bool silent = false);
 	void sendFile(
 		not_null<SecretChatData*> peer,
 		std::shared_ptr<FilePrepareResult> file,
@@ -86,12 +93,14 @@ public:
 	void sendSticker(
 		not_null<SecretChatData*> peer,
 		not_null<DocumentData*> document,
-		MsgId replyTo);
+		MsgId replyTo,
+		bool silent = false);
 	void sendExistingDocument(
 		not_null<SecretChatData*> peer,
 		not_null<DocumentData*> document,
 		TextWithTags caption,
-		MsgId replyTo);
+		MsgId replyTo,
+		bool silent = false);
 	void sendUploadedFile(
 		FullMsgId localId,
 		const Api::RemoteFileInfo &info);
@@ -214,5 +223,10 @@ private:
 	rpl::lifetime _lifetime;
 
 };
+
+void ShowReportSecretChatBox(
+	not_null<Window::SessionController*> controller,
+	not_null<SecretChatData*> peer);
+[[nodiscard]] bool CanReportSpam(not_null<SecretChatData*> peer);
 
 } // namespace SecretChats

@@ -465,6 +465,11 @@ void ShareBox::keyPressEvent(QKeyEvent *e) {
 
 SendMenu::Type ShareBox::sendMenuType() const {
 	const auto selected = _inner->selected();
+	if (ranges::any_of(selected, [](const auto thread) {
+			return thread->peer()->isSecretChat();
+		})) {
+		return SendMenu::Type::SilentOnly;
+	}
 	return ranges::all_of(
 		selected | ranges::views::transform(&Data::Thread::peer),
 		HistoryView::CanScheduleUntilOnline)

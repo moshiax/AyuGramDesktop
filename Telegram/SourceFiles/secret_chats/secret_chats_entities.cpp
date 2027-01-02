@@ -7,8 +7,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "secret_chats/secret_chats_entities.h"
 
+#include "base/flat_map.h"
+#include "base/flat_set.h"
 #include "data/stickers/data_custom_emoji.h"
 #include "ui/basic_click_handlers.h"
+
+#include <iterator>
+#include <tuple>
 
 namespace SecretChats {
 namespace {
@@ -16,6 +21,33 @@ namespace {
 constexpr auto kNewEntitiesLayer = 101;
 constexpr auto kSpoilerAndCustomEmojiLayer = 144;
 constexpr auto kMaxAutoParseLength = 4096;
+constexpr auto kMaxInboundEntities = 1000;
+constexpr auto kMaxInboundCustomEmoji = 100;
+constexpr auto kMaxInboundPre = 100;
+
+[[nodiscard]] bool IsInternalUrl(const QString &url) {
+	return url.startsWith(QLatin1String("internal:"), Qt::CaseInsensitive);
+}
+
+[[nodiscard]] bool IsBlockEntity(EntityType type) {
+	return (type == EntityType::Pre) || (type == EntityType::Blockquote);
+}
+
+[[nodiscard]] bool TryClaimBlockRange(
+		base::flat_map<int, int> &blocks,
+		int offset,
+		int length) {
+	const auto end = offset + length;
+	const auto next = blocks.upper_bound(offset);
+	if (next != blocks.end() && next->first < end) {
+		return false;
+	}
+	if (next != blocks.begin() && std::prev(next)->second > offset) {
+		return false;
+	}
+	blocks.emplace(offset, end);
+	return true;
+}
 
 [[nodiscard]] bool IsFormattingEntity(const EntityInText &entity) {
 	switch (entity.type()) {
@@ -101,14 +133,16 @@ QVector<SecretApi::MTPMessageEntity> EntitiesToSecret(
 			const auto external
 				= UrlClickHandler::ExternalUrlFromInternalUrl(
 				entity.data());
-			result.push_back(
-				SecretApi::MTP_messageEntityTextUrl(
-				offset,
-				length,
-				MTP_string(
-					external.isEmpty()
-						? entity.data()
-						: external)));
+			const auto url = external.isEmpty()
+				? entity.data()
+				: external;
+			if (!IsInternalUrl(url)) {
+				result.push_back(
+					SecretApi::MTP_messageEntityTextUrl(
+						offset,
+						length,
+						MTP_string(url)));
+			}
 		} break;
 		case EntityType::Underline:
 			if (layer >= kNewEntitiesLayer) {
@@ -162,11 +196,21 @@ QVector<SecretApi::MTPMessageEntity> EntitiesToSecret(
 	return result;
 }
 
-EntitiesInText EntitiesFromSecret(
-		const QVector<SecretApi::MTPMessageEntity> &entities) {
+namespace {
+
+[[nodiscard]] EntitiesInText ConvertEntities(
+		const QVector<SecretApi::MTPMessageEntity> &entities,
+		const QString *inboundText) {
 	auto result = EntitiesInText();
-	result.reserve(entities.size());
+	result.reserve(inboundText
+		? std::min<qsizetype>(entities.size(), kMaxInboundEntities)
+		: entities.size());
+	auto seen = base::flat_set<std::tuple<int, int, int>>();
+	auto blocks = base::flat_map<int, int>();
+	auto customEmoji = 0;
+	auto pre = 0;
 	for (const auto &entity : entities) {
+		const auto before = result.size();
 		entity.match([&](
 			const SecretApi::MTPDmessageEntityUnknown &) {
 		}, [&](const SecretApi::MTPDmessageEntityMention &d) {
@@ -225,11 +269,15 @@ EntitiesInText EntitiesFromSecret(
 				qs(d.vlanguage()),
 			});
 		}, [&](const SecretApi::MTPDmessageEntityTextUrl &d) {
+			const auto url = qs(d.vurl());
+			if (IsInternalUrl(url)) {
+				return;
+			}
 			result.push_back({
 				EntityType::CustomUrl,
 				d.voffset().v,
 				d.vlength().v,
-				qs(d.vurl()),
+				url,
 			});
 		}, [&](const SecretApi::MTPDmessageEntityMentionName &) {
 		}, [&](const SecretApi::MTPDmessageEntityPhone &d) {
@@ -275,6 +323,9 @@ EntitiesInText EntitiesFromSecret(
 				d.vlength().v,
 			});
 		}, [&](const SecretApi::MTPDmessageEntityCustomEmoji &d) {
+			if (inboundText && customEmoji >= kMaxInboundCustomEmoji) {
+				return;
+			}
 			result.push_back(
 				{
 					EntityType::CustomEmoji,
@@ -284,8 +335,55 @@ EntitiesInText EntitiesFromSecret(
 						d.vdocument_id().v),
 				});
 		});
+		if (!inboundText || result.size() == before) {
+			continue;
+		}
+		const auto &added = result.back();
+		if (!IsFormattingEntity(added)
+			|| added.offset() < 0
+			|| added.length() <= 0
+			|| added.offset() > inboundText->size()
+			|| added.length() > inboundText->size() - added.offset()) {
+			result.pop_back();
+			continue;
+		}
+		if (added.type() == EntityType::Pre && pre >= kMaxInboundPre) {
+			result.pop_back();
+			continue;
+		}
+		if (IsBlockEntity(added.type())) {
+			if (!TryClaimBlockRange(
+				blocks,
+				added.offset(),
+				added.length())) {
+				result.pop_back();
+				continue;
+			}
+		} else if (!seen.emplace(
+			std::make_tuple(
+				int(added.type()),
+				added.offset(),
+				added.length())).second) {
+			result.pop_back();
+			continue;
+		}
+		if (added.type() == EntityType::CustomEmoji) {
+			++customEmoji;
+		} else if (added.type() == EntityType::Pre) {
+			++pre;
+		}
+		if (result.size() >= kMaxInboundEntities) {
+			break;
+		}
 	}
 	return result;
+}
+
+} // namespace
+
+EntitiesInText EntitiesFromSecret(
+		const QVector<SecretApi::MTPMessageEntity> &entities) {
+	return ConvertEntities(entities, nullptr);
 }
 
 EntitiesInText InboundEntities(
@@ -307,16 +405,7 @@ EntitiesInText InboundEntities(
 			result.pop_back();
 		}
 	}
-	for (const auto &entity : EntitiesFromSecret(entities)) {
-		if (IsFormattingEntity(entity)
-			&& (entity.offset() >= 0)
-			&& (entity.length() > 0)
-			&& (entity.offset() <= text.size())
-			&& (entity.length() <= text.size()
-				- entity.offset())) {
-			result.push_back(entity);
-		}
-	}
+	result += ConvertEntities(entities, &text);
 	ranges::stable_sort(result, std::less<>(), &EntityInText::offset);
 	return result;
 }

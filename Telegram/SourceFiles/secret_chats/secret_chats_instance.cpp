@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/openssl_help.h"
 #include "base/random.h"
+#include "base/weak_ptr.h"
 #include "base/unixtime.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
@@ -22,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "history/history.h"
 #include "history/history_item.h"
+#include "history/history_item_helpers.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "mtproto/mtproto_dh_utils.h"
@@ -36,6 +38,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/localimageloader.h"
 #include "storage/storage_account.h"
 #include "ui/text/text_utilities.h"
+#include "ui/boxes/confirm_box.h"
+#include "window/window_session_controller.h"
+#include "styles/style_layers.h"
 #include "ui/item_text_options.h"
 
 #include <QtCore/QDir>
@@ -57,6 +62,7 @@ struct Instance::ExistingDocumentSend {
 	std::shared_ptr<Data::DocumentMedia> media;
 	TextWithTags caption;
 	MsgId replyTo;
+	bool silent = false;
 	QString tempPath;
 };
 
@@ -208,6 +214,16 @@ void Instance::start() {
 		LOG(("SecretChats Info: deferring %1 chats until dialogs "
 			"load."
 			).arg(_chats.size()));
+		_session->api().initialDialogsFirstPageLoaded(
+		) | rpl::filter([](bool loaded) {
+			return loaded;
+		}) | rpl::take(1) | rpl::on_next([=] {
+			LOG(("SecretChats Info: first dialogs page loaded, "
+				"revealing %1 chats.").arg(_chats.size()));
+			for (const auto &[id, chat] : _chats) {
+				chat->showInChatList();
+			}
+		}, _lifetime);
 		data.chatsListLoadedEvents(
 		) | rpl::filter([](Data::Folder *folder) {
 			return (folder == nullptr);
@@ -292,6 +308,59 @@ void Instance::discard(
 	if (const auto chat = chatByRawId(peer->rawId())) {
 		chat->discard(deleteHistory);
 	}
+}
+
+bool CanReportSpam(not_null<SecretChatData*> peer) {
+	const auto user = peer->user();
+	return user && !peer->out() && !user->isSelf() && !user->isContact();
+}
+
+mtpRequestId Instance::reportSpam(
+		not_null<SecretChatData*> peer,
+		Fn<void(bool)> done) {
+	const auto chat = chatByRawId(peer->rawId());
+	if (!CanReportSpam(peer) || !chat || !chat->state().accessHash) {
+		done(false);
+		return 0;
+	}
+	return _session->api().request(MTPmessages_ReportEncryptedSpam(
+		MTP_inputEncryptedChat(
+			MTP_int(chat->rawId()),
+			MTP_long(chat->state().accessHash))
+	)).done([=](const MTPBool &result) {
+		const auto reported = mtpIsTrue(result);
+		if (reported) {
+			deleteChat(peer, false);
+		}
+		done(reported);
+	}).fail([=](const MTP::Error &) {
+		done(false);
+	}).send();
+}
+
+void ShowReportSecretChatBox(
+		not_null<Window::SessionController*> controller,
+		not_null<SecretChatData*> peer) {
+	const auto weak = base::make_weak(controller);
+	controller->show(Ui::MakeConfirmBox({
+		.text = tr::lng_secret_chat_report_sure(),
+		.confirmed = [=](Fn<void()> close) {
+			close();
+			peer->session().secretChats().reportSpam(peer, [=](bool reported) {
+				if (const auto strong = weak.get()) {
+					strong->showToast(reported
+						? tr::lng_report_spam_done(tr::now)
+						: tr::lng_secret_chat_report_failed(tr::now));
+					if (reported
+						&& strong->activeChatCurrent().peer() == peer) {
+						strong->showBackFromStack();
+					}
+				}
+			});
+		},
+		.confirmText = tr::lng_report_spam_ok(),
+		.confirmStyle = &st::attentionBoxButton,
+	}));
 }
 
 void Instance::deleteChat(
@@ -391,14 +460,15 @@ QString LogoutWarningText(Main::Session *session) {
 void Instance::sendText(
 		not_null<SecretChatData*> peer,
 		const TextWithEntities &text,
-		MsgId replyTo) {
+		MsgId replyTo,
+		bool silent) {
 	const auto chat = chatByRawId(peer->rawId());
 	if (!chat || chat->state().state != State::Ready) {
 		LOG(("SecretChats Error: sendText into a not-ready chat %1."
 			).arg(peer->rawId()));
 		return;
 	}
-	chat->sendText(text, replyTo);
+	chat->sendText(text, replyTo, silent);
 }
 
 void Instance::sendFile(
@@ -508,7 +578,8 @@ void Instance::sendFile(
 		previewDocument,
 		groupedId,
 		replyTo,
-		int32(file->to.options.ttlSeconds));
+		int32(file->to.options.ttlSeconds),
+		ShouldSendSilent(peer, file->to.options));
 	_session->uploader().upload(itemId, file);
 }
 
@@ -538,7 +609,8 @@ void Instance::sendSticker(
 void Instance::sendSticker(
 		not_null<SecretChatData*> peer,
 		not_null<DocumentData*> document,
-		MsgId replyTo) {
+		MsgId replyTo,
+		bool silent) {
 	const auto chat = chatByRawId(peer->rawId());
 	if (!chat || chat->state().state != State::Ready) {
 		LOG(("SecretChats Error: sendSticker into a not-ready chat "
@@ -552,18 +624,19 @@ void Instance::sendSticker(
 			"%1.").arg(peer->rawId()));
 		return;
 	}
-	chat->sendSticker(document, *media, replyTo);
+	chat->sendSticker(document, *media, replyTo, silent);
 }
 
 void Instance::sendExistingDocument(
 		not_null<SecretChatData*> peer,
 		not_null<DocumentData*> document,
 		TextWithTags caption,
-		MsgId replyTo) {
+		MsgId replyTo,
+		bool silent) {
 	if (const auto sticker
 		= document->sticker(); sticker
 		&& sticker->set) {
-		sendSticker(peer, document, replyTo);
+		sendSticker(peer, document, replyTo, silent);
 		return;
 	}
 	const auto chat = chatByRawId(peer->rawId());
@@ -582,6 +655,7 @@ void Instance::sendExistingDocument(
 			.media = document->createMediaView(),
 			.caption = std::move(caption),
 			.replyTo = replyTo,
+			.silent = silent,
 		});
 	if (!_existingDocumentTracking) {
 		_existingDocumentTracking = true;
@@ -640,6 +714,7 @@ bool Instance::tryFinishExistingDocumentSend(ExistingDocumentSend &send) {
 		prepared->to.replyTo.messageId = FullMsgId(
 			send.peer->id,
 			send.replyTo);
+		prepared->to.options.silent = send.silent;
 		sendFile(send.peer, prepared, document);
 	}
 	if (!send.tempPath.isEmpty()) {
@@ -904,7 +979,8 @@ bool Instance::chatIdAvailable(int32 rawId) const {
 	}
 	const auto id = secretChatIdFromRawId(rawId);
 	return !chatByRawId(rawId)
-		&& !ranges::contains(_session->local().secretChatsIds(), id);
+		&& !ranges::contains(_session->local().secretChatsIds(), id)
+		&& !_session->data().peerLoaded(peerFromSecretChat(id));
 }
 
 void Instance::registerFileSecret(uint64 fileId, FileSecret secret) {
@@ -1029,10 +1105,10 @@ void Instance::acceptRequested(const MTPDencryptedChatRequested &data) {
 		return;
 	}
 	const auto rawId = data.vid().v;
-	if (!rawId) {
-		LOG(("SecretChats Error: encryptedChatRequested with zero id."));
-		return;
-	} else if (!chatIdAvailable(rawId)) {
+	const auto adminId = UserId(data.vadmin_id());
+	if (!adminId
+		|| adminId.bare > PeerId::kChatTypeMask
+		|| !chatIdAvailable(rawId)) {
 		return;
 	} else if (UserId(data.vparticipant_id()) != _session->userId()) {
 		LOG(
@@ -1041,7 +1117,7 @@ void Instance::acceptRequested(const MTPDencryptedChatRequested &data) {
 			"participant.").arg(
 			rawId));
 		return;
-	} else if (UserId(data.vadmin_id()) == _session->userId()) {
+	} else if (adminId == _session->userId()) {
 		LOG(("SecretChats Error: "
 			"encryptedChatRequested %1 from self.").arg(rawId));
 		return;
@@ -1056,7 +1132,6 @@ void Instance::acceptRequested(const MTPDencryptedChatRequested &data) {
 	}
 	const auto accessHash = data.vaccess_hash().v;
 	const auto date = data.vdate().v;
-	const auto adminId = UserId(data.vadmin_id());
 	const auto folderId = data.vfolder_id().value_or_empty();
 	const auto ga = data.vg_a().v;
 	withDhConfig(

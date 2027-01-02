@@ -81,7 +81,10 @@ public:
 	void discard(bool deleteHistory);
 	void abortLostUpdates();
 
-	void sendText(const TextWithEntities &text, MsgId replyTo);
+	void sendText(
+		const TextWithEntities &text,
+		MsgId replyTo,
+		bool silent = false);
 	[[nodiscard]] FullMsgId sendFile(
 		uint64 fileId,
 		const FileSecret &secret,
@@ -91,13 +94,15 @@ public:
 		DocumentData *previewDocument,
 		uint64 groupedId,
 		MsgId replyTo,
-		int32 ttlOverride);
+		int32 ttlOverride,
+		bool silent = false);
 	void sendUploadedFile(int64 msgId, const Api::RemoteFileInfo &info);
 	void failUploadedFile(int64 msgId);
 	void sendSticker(
 		not_null<DocumentData*> document,
 		const SecretApi::MTPDecryptedMessageMedia &media,
-		MsgId replyTo);
+		MsgId replyTo,
+		bool silent = false);
 	void deleteMessages(const std::vector<int64> &msgIds);
 	void flushHistory(bool revoke);
 	void setTTL(int32 ttl);
@@ -167,7 +172,7 @@ private:
 	void setupLocalEntry(not_null<History*> history);
 	void restoreNotifySettings();
 
-	void sendNotifyLayer();
+	bool sendNotifyLayer();
 	bool sendServiceAction(
 		const SecretApi::MTPDecryptedMessageAction &action);
 
@@ -253,7 +258,8 @@ private:
 		const QString &viaBotName,
 		const SecretApi::MTPDecryptedMessageMedia *media,
 		uint64 groupedId,
-		uint64 replyToRandomId);
+		uint64 replyToRandomId,
+		bool silent = false);
 	void applyInboundText(
 		const PendingInbound &message,
 		uint64 randomId,
@@ -261,7 +267,8 @@ private:
 		const QString &text,
 		const QVector<SecretApi::MTPMessageEntity> &entities,
 		const QString &viaBotName,
-		uint64 replyToRandomId);
+		uint64 replyToRandomId,
+		bool silent = false);
 	void applyInboundMedia(
 		const PendingInbound &message,
 		uint64 randomId,
@@ -271,7 +278,8 @@ private:
 		const QString &viaBotName,
 		const SecretApi::MTPDecryptedMessageMedia &media,
 		uint64 groupedId,
-		uint64 replyToRandomId);
+		uint64 replyToRandomId,
+		bool silent = false);
 	void applyInboundAction(
 		const PendingInbound &message,
 		uint64 randomId,
@@ -297,7 +305,8 @@ private:
 		const QString &text,
 		const QVector<SecretApi::MTPMessageEntity> &entities,
 		const QString &viaBotName,
-		uint64 replyToRandomId);
+		uint64 replyToRandomId,
+		bool silent = false);
 	void addMediaMessage(
 		int64 msgId,
 		uint64 randomId,
@@ -311,7 +320,8 @@ private:
 		const QVector<SecretApi::MTPMessageEntity> &entities,
 		const QString &viaBotName,
 		uint64 groupedId,
-		uint64 replyToRandomId);
+		uint64 replyToRandomId,
+		bool silent = false);
 	[[nodiscard]] HistoryItem *createMaterializedMediaItem(
 		const HistoryRecord &record);
 	void applyTTL(bool out, int32 ttl, TimeId date);
@@ -338,6 +348,8 @@ private:
 	void showScreenshotMessage(int64 msgId, TimeId date);
 	void startDestroyCountdown(HistoryRecord &record, TimeId destroyAt);
 	[[nodiscard]] bool isCovered(const HistoryRecord &record) const;
+	[[nodiscard]] bool countdownOnOpen(
+		const HistoryRecord &record) const;
 	void scrubRecordMedia(const HistoryRecord &record);
 	void eraseRecordAt(int index);
 	void dropRecordOfRemovedItem(int64 msgId);
@@ -384,6 +396,7 @@ private:
 	MTP::Sender _api;
 	ChatState _state;
 	SecretChatData *_peer = nullptr;
+	bool _unparsableLayerNotified = false;
 	bool _rekeyConfigPending = false;
 
 	base::flat_map<uint64, int> _sendRetries;

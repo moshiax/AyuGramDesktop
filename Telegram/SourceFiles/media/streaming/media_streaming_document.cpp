@@ -266,6 +266,9 @@ void Document::validateGoodThumbnail() {
 			if (bytes != "(failed)"_q) {
 				document->setGoodThumbnailChecked(true);
 			}
+			if (document->isSecretFile()) {
+				return;
+			}
 			document->owner().cache().putIfEmpty(
 				document->goodThumbnailCacheKey(),
 				Storage::Cache::Database::TaggedValue(

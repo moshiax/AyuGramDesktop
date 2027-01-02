@@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/translate_box.h"
 #include "lang/lang_keys.h"
 #include "menu/menu_mute.h"
+#include "secret_chats/secret_chats_instance.h"
 #include "history/history.h"
 #include "info/info_controller.h"
 #include "info/info_memento.h"
@@ -1763,6 +1764,9 @@ void ActionsFiller::addReportAction() {
 }
 
 void ActionsFiller::addBlockAction(not_null<UserData*> user) {
+	if (user->isSelf() || user->isSupport() || user->isVerifyCodes()) {
+		return;
+	}
 	const auto controller = _controller->parentController();
 	const auto window = &controller->window();
 
@@ -1921,6 +1925,19 @@ void ActionsFiller::fillSecretChatActions(
 		auto p = QPainter(preview);
 		p.drawImage(0, 0, *image);
 	}, preview->lifetime());
+	if (const auto user = chat->user()) {
+		addShareContactAction(user);
+		addBlockAction(user);
+	}
+	if (SecretChats::CanReportSpam(chat)) {
+		AddActionButton(
+			_wrap,
+			tr::lng_report_spam(),
+			rpl::single(true),
+			[=] { SecretChats::ShowReportSecretChatBox(controller, chat); },
+			&st::infoIconReport,
+			st::infoBlockButton);
+	}
 }
 
 object_ptr<Ui::RpWidget> ActionsFiller::fill() {

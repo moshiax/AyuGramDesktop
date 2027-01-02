@@ -11,6 +11,7 @@ struct PendingUpload {
 	uint64 fileId = 0;
 	int32 fingerprint = 0;
 	int32 ttl = 0;
+	bool silent = false;
 	QByteArray mediaTl;
 	QByteArray entitiesTl;
 	uint64 groupedId = 0;

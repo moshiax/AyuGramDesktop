@@ -137,7 +137,7 @@ SecretWidget::SecretWidget(
 		.mode = ComposeControls::Mode::Normal,
 		.sendMenuDetails = [] {
 			return SendMenu::Details{
-				.type = SendMenu::Type::Disabled
+				.type = SendMenu::Type::SilentOnly
 			};
 		},
 		.regularWindow = controller,

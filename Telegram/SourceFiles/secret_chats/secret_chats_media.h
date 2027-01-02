@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 class PhotoData;
 class DocumentData;
+class QImage;
 struct FilePrepareResult;
 struct TextWithTags;
 
@@ -26,6 +27,10 @@ struct EnvelopeFile;
 constexpr auto kMaxMediaCaptionLength = 4096;
 
 [[nodiscard]] QString BoundedMediaCaption(const QString &caption);
+[[nodiscard]] QByteArray EncodePhotoJpeg(
+	const QImage &image,
+	int quality,
+	bool progressive);
 
 struct MaterializedMedia {
 	PhotoData *photo = nullptr;
@@ -40,6 +45,10 @@ struct MaterializedMedia {
 	TimeId date);
 
 [[nodiscard]] bool CoveredMedia(
+	const SecretApi::MTPDecryptedMessageMedia &media,
+	int32 ttl);
+
+[[nodiscard]] bool CountdownOnOpen(
 	const SecretApi::MTPDecryptedMessageMedia &media,
 	int32 ttl);
 

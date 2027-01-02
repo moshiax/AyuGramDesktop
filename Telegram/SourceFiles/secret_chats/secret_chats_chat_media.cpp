@@ -39,7 +39,8 @@ FullMsgId Chat::sendFile(
 		DocumentData *previewDocument,
 		uint64 groupedId,
 		MsgId replyTo,
-		int32 ttlOverride) {
+		int32 ttlOverride,
+		bool silent) {
 	Expects(_state.state == State::Ready);
 	Expects(secret.valid());
 
@@ -57,8 +58,10 @@ FullMsgId Chat::sendFile(
 		.msgId = msgId,
 		.randomId = randomId,
 		.out = true,
+		.silent = silent,
 		.ttl = ttl,
 		.date = date,
+		.text = caption.text,
 		.entitiesTl = entitiesTl,
 		.mediaTl = SerializeMedia(media),
 		.groupedId = groupedId,
@@ -77,6 +80,7 @@ FullMsgId Chat::sendFile(
 			.id = MsgId(msgId),
 			.flags = NewMessageFlags(_peer)
 				| MessageFlag::HasFromId
+				| (silent ? MessageFlag::Silent : MessageFlag())
 				| (itemReplyTo
 					? MessageFlag::HasReplyInfo
 					: MessageFlag()),
@@ -104,6 +108,7 @@ FullMsgId Chat::sendFile(
 		.fileId = fileId,
 		.fingerprint = FileFingerprint(secret),
 		.ttl = ttl,
+		.silent = silent,
 		.mediaTl = SerializeMedia(media),
 		.entitiesTl = entitiesTl,
 		.groupedId = groupedId,
@@ -160,6 +165,7 @@ void Chat::enqueueUploadedFile(
 	using Flag = SecretApi::MTPDdecryptedMessage::Flag;
 	const auto message = SecretApi::MTP_decryptedMessage(
 		MTP_flags(Flag::f_media
+		| (pending.silent ? Flag::f_silent : Flag(0))
 			| (entities.isEmpty() ? Flag(0) : Flag::f_entities)
 			| (pending.groupedId ? Flag::f_grouped_id : Flag(0))
 			| (pending.replyToRandomId
@@ -179,6 +185,7 @@ void Chat::enqueueUploadedFile(
 		.seq = seq,
 		.randomId = pending.randomId,
 		.msgId = msgId,
+		.silent = pending.silent,
 		.wrapper = std::move(wrapper),
 		.file = file,
 	});
@@ -279,7 +286,8 @@ void Chat::applyInboundMedia(
 		const QString &viaBotName,
 		const SecretApi::MTPDecryptedMessageMedia &media,
 		uint64 groupedId,
-		uint64 replyToRandomId) {
+		uint64 replyToRandomId,
+		bool silent) {
 	if (!rememberRandomId(randomId)) {
 		LOG(("SecretChats Info: duplicate random_id in chat %1."
 			).arg(_state.rawId));
@@ -299,7 +307,8 @@ void Chat::applyInboundMedia(
 		entities,
 		viaBotName,
 		groupedId,
-		replyToRandomId);
+		replyToRandomId,
+		silent);
 }
 
 void Chat::addMediaMessage(
@@ -315,13 +324,15 @@ void Chat::addMediaMessage(
 		const QVector<SecretApi::MTPMessageEntity> &entities,
 		const QString &viaBotName,
 		uint64 groupedId,
-		uint64 replyToRandomId) {
+		uint64 replyToRandomId,
+		bool silent) {
 	rememberItem(randomId, msgId);
 	_history.push_back({
 		.msgId = msgId,
 		.randomId = randomId,
 		.out = out,
 		.unread = unread,
+		.silent = silent,
 		.ttl = ttl,
 		.date = date,
 		.text = text,
@@ -362,6 +373,9 @@ HistoryItem *Chat::createMaterializedMediaItem(const HistoryRecord &record) {
 		.id = MsgId(record.msgId),
 		.flags = MessageFlag::Local
 			| MessageFlag::HasFromId
+			| (record.silent
+				? MessageFlag::Silent
+				: MessageFlag())
 			| (replyTo
 				? MessageFlag::HasReplyInfo
 				: MessageFlag())
