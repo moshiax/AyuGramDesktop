@@ -23,6 +23,10 @@ namespace SecretChats {
 
 struct EnvelopeFile;
 
+constexpr auto kMaxMediaCaptionLength = 4096;
+
+[[nodiscard]] QString BoundedMediaCaption(const QString &caption);
+
 struct MaterializedMedia {
 	PhotoData *photo = nullptr;
 	DocumentData *document = nullptr;

@@ -24,6 +24,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QBuffer>
 
 namespace SecretChats {
+
+QString BoundedMediaCaption(const QString &caption) {
+	if (caption.size() <= kMaxMediaCaptionLength) {
+		return caption;
+	}
+	const auto last = caption.at(kMaxMediaCaptionLength - 1);
+	return caption.left(
+		kMaxMediaCaptionLength - int(last.isHighSurrogate()));
+}
+
 namespace {
 
 constexpr auto kMaxInlineThumbSize = 128 * 1024;
@@ -342,7 +352,7 @@ struct FileFields {
 			.size = data.vsize().v,
 			.key = qba(data.vkey()),
 			.iv = qba(data.viv()),
-			.caption = qs(data.vcaption()),
+			.caption = BoundedMediaCaption(qs(data.vcaption())),
 			.photoW = data.vw().v,
 			.photoH = data.vh().v,
 			.photo = true,
@@ -369,7 +379,7 @@ struct FileFields {
 			.key = qba(data.vkey()),
 			.iv = qba(data.viv()),
 			.attributes = ConvertAttributes(data.vattributes().v),
-			.caption = qs(data.vcaption()),
+			.caption = BoundedMediaCaption(qs(data.vcaption())),
 		};
 	}, [&](const SecretApi::MTPDdecryptedMessageMediaDocument46 &data) {
 		fields = {
@@ -381,7 +391,7 @@ struct FileFields {
 			.key = qba(data.vkey()),
 			.iv = qba(data.viv()),
 			.attributes = ConvertAttributes(data.vattributes().v),
-			.caption = qs(data.vcaption()),
+			.caption = BoundedMediaCaption(qs(data.vcaption())),
 		};
 	}, [&](const SecretApi::MTPDdecryptedMessageMediaDocument8 &data) {
 		fields = {
@@ -409,7 +419,7 @@ struct FileFields {
 				data.vw().v,
 				data.vh().v,
 				false) },
-			.caption = qs(data.vcaption()),
+			.caption = BoundedMediaCaption(qs(data.vcaption())),
 		};
 	}, [&](const SecretApi::MTPDdecryptedMessageMediaVideo23 &data) {
 		fields = {

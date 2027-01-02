@@ -48,6 +48,10 @@ namespace {
 
 using ChatHelpers::kMaxInboundTtl;
 
+[[nodiscard]] QString ReadViaBotName(const QByteArray &name) {
+	return (name.size() <= 32) ? qs(name) : QString();
+}
+
 [[nodiscard]] bool IsResendPlaceholder(
 		const SecretApi::MTPDecryptedMessage &message) {
 	using namespace SecretApi;
@@ -1588,7 +1592,7 @@ void Chat::applyInbound(const PendingInbound &message) {
 			data.vttl().v,
 			qs(data.vmessage()),
 			data.ventities().value_or_empty(),
-			qs(data.vvia_bot_name().value_or_empty()),
+			ReadViaBotName(data.vvia_bot_name().value_or_empty()),
 			data.vmedia(),
 			data.vgrouped_id().value_or_empty(),
 			data.vreply_to_random_id().value_or_empty());
@@ -1599,7 +1603,7 @@ void Chat::applyInbound(const PendingInbound &message) {
 			data.vttl().v,
 			qs(data.vmessage()),
 			data.ventities().value_or_empty(),
-			qs(data.vvia_bot_name().value_or_empty()),
+			ReadViaBotName(data.vvia_bot_name().value_or_empty()),
 			data.vmedia(),
 			0,
 			data.vreply_to_random_id().value_or_empty());

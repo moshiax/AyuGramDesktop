@@ -379,7 +379,7 @@ HistoryItem *Chat::createMaterializedMediaItem(const HistoryRecord &record) {
 	};
 	const auto history = this->history();
 	const auto captionText = !record.text.isEmpty()
-		? record.text
+		? (record.out ? record.text : BoundedMediaCaption(record.text))
 		: materialized
 		? materialized->caption
 		: QString();
