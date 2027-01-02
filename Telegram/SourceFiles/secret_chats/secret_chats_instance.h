@@ -150,6 +150,7 @@ public:
 	void withDhConfig(DhConfigUser done, Fn<void(const QString &)> fail);
 
 	[[nodiscard]] Chat *chatByRawId(int32 rawId) const;
+	[[nodiscard]] bool chatIdAvailable(int32 rawId) const;
 	[[nodiscard]] bool hasChats() const {
 		return !_chats.empty();
 	}

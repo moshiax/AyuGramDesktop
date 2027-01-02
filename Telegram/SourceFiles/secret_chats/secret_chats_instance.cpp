@@ -257,7 +257,7 @@ void Instance::startChat(
 		auto state = ChatState();
 		do {
 			state.rawId = base::RandomValue<int32>();
-		} while (!state.rawId || chatByRawId(state.rawId));
+		} while (!chatIdAvailable(state.rawId));
 		state.userId = peerToUser(user->id);
 		state.userAccessHash = user->accessHash();
 		state.state = State::Requesting;
@@ -898,6 +898,15 @@ Chat *Instance::chatByRawId(int32 rawId) const {
 	return (i != end(_chats)) ? i->second.get() : nullptr;
 }
 
+bool Instance::chatIdAvailable(int32 rawId) const {
+	if (!rawId) {
+		return false;
+	}
+	const auto id = secretChatIdFromRawId(rawId);
+	return !chatByRawId(rawId)
+		&& !ranges::contains(_session->local().secretChatsIds(), id);
+}
+
 void Instance::registerFileSecret(uint64 fileId, FileSecret secret) {
 	Expects(secret.valid());
 
@@ -1023,7 +1032,7 @@ void Instance::acceptRequested(const MTPDencryptedChatRequested &data) {
 	if (!rawId) {
 		LOG(("SecretChats Error: encryptedChatRequested with zero id."));
 		return;
-	} else if (chatByRawId(rawId)) {
+	} else if (!chatIdAvailable(rawId)) {
 		return;
 	} else if (UserId(data.vparticipant_id()) != _session->userId()) {
 		LOG(
@@ -1052,7 +1061,7 @@ void Instance::acceptRequested(const MTPDencryptedChatRequested &data) {
 	const auto ga = data.vg_a().v;
 	withDhConfig(
 		[=](const DhConfig &config, bytes::const_span random) {
-		if (chatByRawId(rawId)) {
+		if (!chatIdAvailable(rawId)) {
 			return;
 		}
 		if (_session->api().authorizations().secretChatsDisabledHere()) {
