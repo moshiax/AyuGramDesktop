@@ -78,7 +78,6 @@ NotifySettings::NotifySettings(not_null<Session*> owner)
 }
 
 void NotifySettings::request(not_null<PeerData*> peer) {
-<<<<<<< HEAD
 	if (peer->notify().settingsUnknown() && !peer->isSecretChat()) {
 		peer->session().api().requestNotifySettings(
 			MTP_inputNotifyPeer(peer->input));

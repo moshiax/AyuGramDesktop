@@ -610,9 +610,9 @@ void Chat::becomeReady() {
 		LOG(("SecretChats Error: chat %1 stays silent: its ready "
 			"state did "
 			"not reach the disk.").arg(_state.rawId));
-		return;
+	} else {
+		sendNotifyLayer();
 	}
-	sendNotifyLayer();
 	processParked();
 }
 

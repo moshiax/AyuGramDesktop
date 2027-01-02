@@ -923,15 +923,6 @@ void Instance::releaseFileSecret(uint64 fileId) {
 void Instance::wipeChatMedia(SecretChatId id) {
 	(void)_session->data().secretChatCache(id);
 	_session->data().removeSecretChatMediaCache(id);
-	auto files = std::vector<uint64>();
-	for (const auto &[fileId, chatId] : _mediaChats) {
-		if (chatId == id) {
-			files.push_back(fileId);
-		}
-	}
-	for (const auto fileId : files) {
-		releaseFileSecret(fileId);
-	}
 }
 
 not_null<Chat*> Instance::emplaceChat(ChatState &&state) {
